@@ -1,6 +1,6 @@
 plugins {
-    id 'com.android.library'
     id 'org.jetbrains.kotlin.android'
+    id 'com.android.library'
     id 'kotlin-kapt'
     id 'com.google.dagger.hilt.android'
     id 'com.google.devtools.ksp'
@@ -9,15 +9,26 @@ plugins {
     id "com.vanniktech.maven.publish" version "0.34.0"
 }
 
+// 本地联调阶段（publishToMavenLocal）不执行签名：不读取、不依赖任何签名材料（C1 红线）
+tasks.withType(org.gradle.plugins.signing.Sign).configureEach {
+    enabled = !gradle.startParameter.taskNames.any { it.toLowerCase().contains('publishtomavenlocal') }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
 android {
     namespace 'com.swallow.fly'
 
-    compileSdkVersion 35
+    compileSdk 36
     useLibrary 'org.apache.http.legacy'
 
     defaultConfig {
         minSdk 24
-        targetSdk 35
+        targetSdk 36
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles "consumer-rules.pro"
@@ -49,96 +60,87 @@ android {
         checkReleaseBuilds true
     }
 }
-kotlin {
-    // Kotlin 工具链方式，自动选择并使用 JDK 17
-    jvmToolchain(17)
-}
 dependencies {
     api fileTree(dir: "libs", include: ["*.jar"])
     // Test
-    testImplementation 'junit:junit:4.13.2'
-    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
-    androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
+    testImplementation libs.junit
+    androidTestImplementation libs.androidx.test.ext.junit
+    androidTestImplementation libs.androidx.test.espresso.core
     //===============================AndroidX基础库================================================//
-    api 'com.google.android.material:material:1.13.0'
-    api 'androidx.core:core-ktx:1.16.0'
-    api 'androidx.appcompat:appcompat:1.7.1'
-    api 'androidx.recyclerview:recyclerview:1.4.0'
-    api 'androidx.constraintlayout:constraintlayout:2.2.1'
-    api 'androidx.vectordrawable:vectordrawable:1.2.0'
-    api "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"
+    api libs.material
+    api libs.androidx.core.ktx
+    api libs.androidx.appcompat
+    api libs.androidx.recyclerview
+    api libs.androidx.constraintlayout
+    api libs.androidx.vectordrawable
+    api libs.androidx.swiperefreshlayout
 
-    api "androidx.fragment:fragment-ktx:1.8.9"
-    api "androidx.hilt:hilt-navigation-fragment:1.3.0"
+    api libs.androidx.fragment.ktx
+    api libs.androidx.hilt.navigation.fragment
 
-    api 'androidx.legacy:legacy-support-v4:1.0.0'
+    api libs.androidx.legacy.support.v4
     //====================================JetPack=================================================//
     // Hilt
-    api "com.google.dagger:hilt-android:2.57.2"
-    kapt "com.google.dagger:hilt-compiler:2.57.2"
+    api libs.hilt.android
+    kapt libs.hilt.compiler
 
     // Lifecycle
-    def lifecycle_version = "2.9.4"
-    // LiveData
-    api "androidx.lifecycle:lifecycle-livedata-ktx:$lifecycle_version"
+        // LiveData
+    api libs.lifecycle.livedata.ktx
     // ViewModel
-    api "androidx.lifecycle:lifecycle-viewmodel-ktx:$lifecycle_version"
+    api libs.lifecycle.viewmodel.ktx
     // Lifecycles only (without ViewModel or LiveData)
-    api "androidx.lifecycle:lifecycle-runtime-ktx:$lifecycle_version"
-    api "androidx.lifecycle:lifecycle-common-java8:$lifecycle_version"
+    api libs.lifecycle.runtime.ktx
+    api libs.lifecycle.common.java8
     // Saved state module for ViewModel
-    api "androidx.lifecycle:lifecycle-viewmodel-savedstate:$lifecycle_version"
+    api libs.lifecycle.viewmodel.savedstate
 
     // Paging
-    api "androidx.paging:paging-runtime-ktx:3.3.6"
+    api libs.androidx.paging.runtime.ktx
     // Navigation
-    def navigation_version = "2.9.5"
-    api "androidx.navigation:navigation-fragment-ktx:$navigation_version"
-    api "androidx.navigation:navigation-ui-ktx:$navigation_version"
+        api libs.navigation.fragment.ktx
+    api libs.navigation.ui.ktx
 
     // ViewPager2
-    api "androidx.viewpager2:viewpager2:1.1.0"
+    api libs.androidx.viewpager2
     // 协程
-    api "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
-    api "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2"
+    api libs.kotlinx.coroutines.android
+    api libs.kotlinx.coroutines.core
     //================================ 事件总线 ===================================================//
-    api 'org.greenrobot:eventbus:3.3.1'
+    api libs.eventbus
     //================================= Room数据库 ================================================//
-    def room_version = "2.8.3"
-    api "androidx.room:room-runtime:$room_version"
-    ksp "androidx.room:room-compiler:$room_version"
+        api libs.room.runtime
+    ksp libs.room.compiler
     // 添加数据库测试支持
-    api 'android.arch.persistence.room:testing:1.1.1'
+    api libs.room.testing
     //================================= Glide图片加载 =============================================//
-    def glide_version = "5.0.5"
-    api "com.github.bumptech.glide:glide:$glide_version"
-    api "com.github.bumptech.glide:okhttp3-integration:$glide_version"
+        api libs.glide.core
+    api libs.glide.okhttp3.integration
     //================================= Retrofit网络框架 ==========================================//
-    def retrofit_version = "3.0.0"
-    api "com.squareup.retrofit2:retrofit:$retrofit_version"
-    api "com.squareup.retrofit2:converter-gson:$retrofit_version"
+        api libs.retrofit.core
+    api libs.retrofit.converter.gson
     // okHttp
 //    api 'com.squareup.okhttp3:okhttp:4.3.0'
 //    api 'com.squareup.okhttp3:logging-interceptor:4.3.0'
     // 动态切换域名支持
-    api 'me.jessyan:retrofit-url-manager:1.4.0'
+    api libs.retrofit.url.manager
     // multi-dex
-    api 'androidx.multidex:multidex:2.0.1'
+    api libs.androidx.multidex
     //================================= ARouter =============================================//
-    api 'com.alibaba:arouter-api:1.5.2'
+    api libs.arouter.api
     //================================= 工具类库 =============================================//
     // Timber
-    api 'com.jakewharton.timber:timber:5.0.1'
+    api libs.timber
     // immersionbar support android 15、16
-    api 'com.github.OCNYang.ImmersionBar:immersionbar:3.4.0'
+    api libs.immersionbar
     //权限
-    api 'pub.devrel:easypermissions:3.0.0'
+    api libs.easypermissions
     // 工具类库
-    api("com.blankj:utilcodex:1.31.1") {
+    api(libs.utilcodex) {
         exclude group: "org.jetbrains.kotlin", module: "kotlin-android-extensions-runtime"
     }
     // MMKV
-    api 'com.tencent:mmkv-static:2.2.4'
+    api libs.mmkv.static
 }
 
 //publishing {

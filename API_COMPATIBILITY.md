@@ -1,0 +1,73 @@
+# API 兼容性对照：`com.github.hpuhsp:gyps:1.4.5` → `io.github.hpuhsp:dream-whale:2.0.0-rc.1`
+
+> 本文档由 LoopForge SOP 运行单 `gyps-flysdk-upgrade`（Milestone A）产出。
+> 目标：让所有接入方在不改业务代码的前提下完成坐标升级；确需改动的地方逐条列出。
+> 红线：本文不记录任何签名/发布凭据，也不包含任何内网地址。
+
+## 1. 坐标与产物
+
+| 项 | 旧 | 新 |
+|---|---|---|
+| Maven 坐标 | `com.github.hpuhsp:gyps:1.4.5`（JitPack） | `io.github.hpuhsp:dream-whale:2.0.0-rc.1`（本地 `mavenLocal`，暂不发远端） |
+| 仓库 | JitPack | 本地联调阶段：`mavenLocal()`；后续正式发布仓库另行决策 |
+| 发布渠道 | Bintray/JitPack 历史链路 | **本阶段只允许 `publishToMavenLocal`**，禁止远端发布 |
+
+接入方需要替换：
+
+```kotlin
+// 旧
+implementation("com.github.hpuhsp:gyps:1.4.5")
+// 新
+implementation("io.github.hpuhsp:dream-whale:2.0.0-rc.1")
+```
+
+## 2. 包名与入口
+
+| 层 | 包名 | 状态 |
+|---|---|---|
+| 资源/UI 基类 | `com.hsp.resource` | **不变** |
+| 多狀態/通用组件 | `com.hsp.msc` | **不变** |
+| 航空级基础能力 | `com.swallow.fly` | **不变** |
+| 示例 App | `com.swallow.gyps` | **不变**（仅示例，非库产物） |
+
+结论：**Gradle 坐标变了，Java/Kotlin 包名没变**，因此业务代码里的 `import` 不需要改动。
+
+## 3. 公共 API 变化清单
+
+| 类别 | 变化 | 影响 | 处置 |
+|---|---|---|---|
+| 包名 | 无 | 无 | 无需改动 |
+| 类/方法签名 | 本轮只做构建层现代化（AGP/Gradle/Kotlin/KSP），不改业务源码 | 无 | 无需改动 |
+| 注解处理器 | Hilt/Room 走 KSP；ARouter 仍走 kapt | 生成物路径变化（`build/generated/ksp` / `build/generated/source/kapt`），不影响运行期 | 无需改动 |
+| AndroidX | `enableJetifier` 关闭 | 若下游仍依赖非 AndroidX 的 support 库，需自行迁移 | 见《迁移指南》§4 |
+| minSdk | 24（与 2.0 基线一致） | 低于 24 的接入方需评估 | 见《迁移指南》§5 |
+| JVM 目标 | 17（字节码） | AGP 8 以下/旧 JDK 构建环境需升级 | 见《迁移指南》§6 |
+
+## 4. 依赖矩阵（2.0.0-rc.1 基线）
+
+| 类别 | 版本 |
+|---|---|
+| AGP | 9.5.3 |
+| Gradle | 见 `MIGRATION_GUIDE.md` §2（以 Script Gate 实测为准） |
+| Kotlin | 2.3.21 |
+| KSP | 2.3.15 |
+| Hilt | 2.60.1 |
+| Room | 2.8.5 |
+| Glide | 5.0.5 |
+| Retrofit | 3.0.0 |
+| OkHttp | 5.1.0 |
+| Compile/Target SDK | 36（本机 SDK 平台为 `android-36.1`，见迁移指南 §2） |
+| minSdk | 24 |
+| JVM | 运行 JDK 21 / 字节码 17 |
+
+## 5. 验证命令
+
+```bash
+# 单测 + 编译 + 本地发布（确定性门禁）
+python script_gate.py --worktree <gyps 仓库> --jdk 21 \
+  --tasks "assembleDebug,testDebugUnitTest,publishToMavenLocal" \
+  --output verify-milestone-a.json
+
+# 确认本地产物
+ls ~/.m2/repository/io/github/hpuhsp/dream-whale/2.0.0-rc.1/
+```
