@@ -1,23 +1,13 @@
 plugins {
-    id 'org.jetbrains.kotlin.android'
     id 'com.android.library'
-    id 'kotlin-kapt'
     id 'com.google.dagger.hilt.android'
     id 'com.google.devtools.ksp'
-//    id 'maven-publish'
-    // vanniktech-publish-plugin
-    id "com.vanniktech.maven.publish" version "0.34.0"
+    id 'maven-publish'
 }
 
 // 本地联调阶段（publishToMavenLocal）不执行签名：不读取、不依赖任何签名材料（C1 红线）
 tasks.withType(org.gradle.plugins.signing.Sign).configureEach {
     enabled = !gradle.startParameter.taskNames.any { it.toLowerCase().contains('publishtomavenlocal') }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
-    }
 }
 
 android {
@@ -49,12 +39,11 @@ android {
         viewBinding true
     }
 
-//    publishing {
-//        singleVariant("release") {
-//            withSourcesJar()
-//            withJavadocJar()
-//        }
-//    }
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
     lint {
         abortOnError false
         checkReleaseBuilds true
@@ -82,7 +71,7 @@ dependencies {
     //====================================JetPack=================================================//
     // Hilt
     api libs.hilt.android
-    kapt libs.hilt.compiler
+    ksp libs.hilt.compiler
 
     // Lifecycle
         // LiveData
@@ -127,7 +116,7 @@ dependencies {
     // multi-dex
     api libs.androidx.multidex
     //================================= ARouter =============================================//
-    api libs.arouter.api
+    api libs.therouter.router
     //================================= 工具类库 =============================================//
     // Timber
     api libs.timber
@@ -172,3 +161,20 @@ dependencies {
 //}
 //apply from: "${rootProject.projectDir}/buildScripts/gradle/publish-mavencentral.gradle"
 //apply from: "${rootProject.projectDir}/buildScripts/gradle/upload_archives.gradle"
+
+//=============================本地发布（Phase 2）==============================================>
+// 不使用 vanniktech 插件（0.34.0 在 AGP 9 new DSL 下找不到 release variant）；
+// 坐标沿用 gradle.properties 的 GROUP / POM_ARTIFACT_ID / VERSION_NAME。
+// 只允许 publishToMavenLocal，禁止发远端仓库。
+afterEvaluate {
+    publishing {
+        publications {
+            release(MavenPublication) {
+                from components.release
+                groupId = providers.gradleProperty('GROUP').get()
+                artifactId = providers.gradleProperty('POM_ARTIFACT_ID').get()
+                version = providers.gradleProperty('VERSION_NAME').get()
+            }
+        }
+    }
+}

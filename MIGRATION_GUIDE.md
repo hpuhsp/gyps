@@ -64,12 +64,37 @@ repositories {
 
 | 组件 | 处理器 | 说明 |
 |---|---|---|
-| Room 2.8.5 | **KSP** | `ksp("androidx.room:room-compiler:2.8.5")` |
-| Hilt 2.60.1 | **KSP** | `ksp("com.google.dagger:hilt-compiler:2.60.1")` |
-| ARouter 1.5.2 | **kapt**（保留） | 无 KSP 版本，禁止擅自更换路由框架 |
-| Glide 5.0.5 | KSP 优先，回落 `annotationProcessor` | 以 Script Gate 实证为准 |
+| Room 2.8.5 | **KSP** | `ksp libs.room.compiler` |
+| Hilt 2.61 | **KSP** | `ksp libs.hilt.compiler`（2.60.1 的 metadata 与 Kotlin 2.3.21 不兼容） |
+| Glide 5.0.5 | **KSP** | `ksp("com.github.bumptech.glide:ksp:5.0.5")`（注意坐标是 `ksp`，不是 `compiler`） |
+| TheRouter 1.4.0-rc1 | **KSP** | `ksp("cn.therouter:apt:1.4.0-rc1")`，替代 ARouter |
 
-KAPT 与 AGP 9 的内置 Kotlin 组合需要在真实构建中验证；若失败，先保留 `kapt` 的显式插件应用，不要用 `@Suppress` 掩盖。
+**Phase 2 结论：全量 KSP，`kapt` 归零。** 构建日志中 `kapt` 出现次数必须为 0；任何「先加回 kapt 再说」的做法都会被 Script Gate 与评审驳回。
+
+### 3.1 路由：ARouter → TheRouter 1.4.0-rc1
+
+前提事实（fixture 实测）：
+
+- 插件 `cn.therouter:plugin:1.4.0-rc1` 走 `buildscript { classpath }`，**只在 application 模块** `apply plugin: 'therouter'`；应用到库模块会直接报错。
+- 库模块只需要 `cn.therouter:router`（`api` 暴露）与 `ksp("cn.therouter:apt")`（有 `@Route` 时）。
+- 生成物引用 `@Keep`，所以**任何含 `@Route` 的模块必须显式依赖 `androidx.annotation:annotation`**。
+
+三条硬规则（违反即线上故障）：
+
+| 规则 | 错误写法 | 正确写法 | 原因 |
+|---|---|---|---|
+| Uri 跳转 | `TheRouter.build(uri)` | `TheRouterCompat.build(uri)` | TheRouter 1.4.0-rc1 只有 `build(String)` / `build(Intent)` |
+| Fragment | `TheRouter.build(path).navigation() as? Fragment` | `TheRouter.build(path).createFragment<T>()` | `navigation()` 返回 `Unit`，强转恒为 null，页面「打不开」 |
+| 参数注入 | `@Autowired @JvmField var id: String` | `@Autowired var id: String` | KSP 对 `@JvmField` 生成空 key 的 `AutowiredItem`，注入静默失效 |
+
+迁移步骤：
+
+1. `swallow`：`api libs.therouter.router` 替换 `api libs.arouter.api`，catalog 删除 arouter 条目。
+2. `app`：根 `build.gradle` 加 `buildscript { classpath 'cn.therouter:plugin:1.4.0-rc1' }`；`app/build.gradle` 加 `apply plugin: 'therouter'`、`implementation libs.therouter.router`、`ksp libs.therouter.apt`、`implementation libs.androidx.annotation`；原 `kapt { arg("AROUTER_MODULE_NAME", ...) }` 删除，换成 `ksp { arg("THEROUTER_MODULE_NAME", ...) }`。
+3. 业务侧：`ARouter.getInstance().build(path)` → `ARouterManager.build(path)`（base 已封装）；`ARouter.getInstance().inject(this)` → `ARouterManager.inject(this)`。
+4. `ARouterManager.init(app)` 签名不变，内部已切 `TheRouter.init(app)`。
+
+routeMap 产物：`app/src/main/assets/therouter/routeMap.json`，**顶层是数组**；契约校验见 `route-contracts/README.md` 与 `RouteContractTest`。
 
 ## 4. AndroidX / Jetifier
 

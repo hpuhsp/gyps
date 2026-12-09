@@ -1,16 +1,10 @@
 plugins {
-    id 'org.jetbrains.kotlin.android'
     id 'com.android.application'
-    id 'kotlin-kapt'
     id 'com.google.dagger.hilt.android'
     id 'com.google.devtools.ksp'
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
-    }
-}
+apply plugin: 'therouter'
 
 android {
     namespace 'com.swallow.gyps'
@@ -65,26 +59,29 @@ android {
 hilt {
     enableAggregatingTask = false
 }
-kapt {
-    arguments {
-        arg("AROUTER_MODULE_NAME", project.getName())
-    }
+// TheRouter 的 KSP 处理器参数（替代原 kapt AROUTER_MODULE_NAME）
+ksp {
+    arg("THEROUTER_MODULE_NAME", project.getName())
 }
 dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar"])
     // Test
     testImplementation libs.junit
+    // 单测里需要真实 org.json（Android stub 未实现）
+    testImplementation libs.org.json
     androidTestImplementation libs.androidx.test.ext.junit
     androidTestImplementation libs.androidx.test.espresso.core
     // ARouter
-    kapt libs.arouter.compiler
-    // Room
+        // Room
     ksp libs.room.compiler
     // Glide
     ksp libs.glide.compiler
     // Hilt
     implementation libs.hilt.android
-    kapt libs.hilt.compiler
+    implementation libs.androidx.annotation
+    implementation libs.therouter.router
+    ksp libs.therouter.apt
+    ksp libs.hilt.compiler
 
     implementation project(':msc')
     implementation project(':base')

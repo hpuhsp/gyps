@@ -71,3 +71,18 @@ python script_gate.py --worktree <gyps 仓库> --jdk 21 \
 # 确认本地产物
 ls ~/.m2/repository/io/github/hpuhsp/dream-whale/2.0.0-rc.1/
 ```
+
+---
+
+## 6. Phase 2 增量（`feat/sop-full-ksp-therouter`）
+
+| 项 | `2.0.0-rc.1`（Phase 1） | Phase 2 |
+|---|---|---|
+| 路由 | `com.alibaba:arouter-api:1.5.2` + kapt | `cn.therouter:router` + `cn.therouter:apt`（KSP） |
+| 注解处理器 | Hilt/ARouter 走 kapt，Room/Glide 走 KSP | **全量 KSP，kapt = 0** |
+| Kotlin | `org.jetbrains.kotlin.android` 插件 | AGP 9 Built-in Kotlin（无插件） |
+| AGP 开关 | `builtInKotlin=false` / `newDsl=false` | 二者已删除（纯净模式） |
+| Jetifier | `enableJetifier=true` | `false`（`android.arch.persistence.room:testing` 已换 AndroidX） |
+| 公共 API | `ARouterManager.init/inject` | 签名不变，`ARouterManager.inject(target)` 新增；新增 `TheRouterCompat` |
+
+**对下游（comp-android / smartfactory / LivestockFarmingHub）的影响**：`ARouterManager` 的调用点不需要改；直接调用 `ARouter` 的代码需替换为 `ARouterManager.build(path)` 或 `TheRouterCompat.build(uri)`，并遵守 Fragment / `@JvmField` 两条禁忌（见 `MIGRATION_GUIDE.md` §3.1）。

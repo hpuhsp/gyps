@@ -1,13 +1,6 @@
 plugins {
-    id 'org.jetbrains.kotlin.android'
     id 'com.android.library'
 }
-kotlin {
-    compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
-    }
-}
-
 android {
     namespace 'com.hsp.resource'
 
@@ -45,6 +38,8 @@ dependencies {
     api libs.pictureselector
     // BaseRecyclerViewAdapterHelper
     api libs.brvah
+    // TheRouter（替代 ARouter，供 ARouterManager 兼容门面使用）
+    api libs.therouter.router
     api libs.recyclerview.flexibledivider
     //tabLayout
     api(libs.flycotablayout)

@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "repo": "gyps",
+  "artifact": "io.github.hpuhsp:dream-whale",
+  "version": "2.0.0-rc.1",
+  "branch": "feat/sop-full-ksp-therouter",
+  "toolchain": {
+    "gradle": "9.6.0",
+    "agp": "9.5.3",
+    "kotlin": "2.3.21",
+    "ksp": "2.3.15",
+    "jdk": "21",
+    "compileSdk": 36,
+    "minSdk": 24,
+    "jvmTarget": 17
+  },
+  "processors": {
+    "hilt": "ksp",
+    "room": "ksp",
+    "glide": "ksp",
+    "therouter": "ksp"
+  },
+  "kapt": false,
+  "agp9PureMode": {
+    "builtInKotlin": true,
+    "newDsl": true,
+    "enableJetifier": false,
+    "nonTransitiveRClass": true
+  },
+  "modules": [
+    {
+      "path": "swallow",
+      "namespace": "com.swallow.fly",
+      "type": "library",
+      "routes": "none",
+      "build": "./gradlew :swallow:assembleDebug",
+      "doc": "swallow/MODULE.md"
+    },
+    {
+      "path": "base",
+      "namespace": "com.hsp.resource",
+      "type": "library",
+      "routes": "facade-only",
+      "routeFacade": "com.hsp.resource.router.ARouterManager",
+      "build": "./gradlew :base:assembleDebug",
+      "doc": "base/MODULE.md"
+    },
+    {
+      "path": "msc",
+      "namespace": "com.hsp.msc",
+      "type": "library",
+      "routes": "none",
+      "build": "./gradlew :msc:assembleDebug",
+      "doc": "msc/MODULE.md"
+    },
+    {
+      "path": "app",
+      "namespace": "com.swallow.gyps",
+      "type": "application",
+      "routes": "routeMap.json",
+      "routeMap": "app/src/main/assets/therouter/routeMap.json",
+      "build": "./gradlew :app:assembleDebug",
+      "doc": "app/MODULE.md"
+    }
+  ],
+  "gates": {
+    "default": "script_gate.py --tasks \"assembleDebug,testDebugUnitTest,publishToMavenLocal\"",
+    "kaptCountMustBe": 0,
+    "forbiddenDependencies": ["com.alibaba:arouter-api", "com.android.support"]
+  },
+  "contracts": {
+    "routeSchema": "route-contracts/route-schema.json",
+    "readme": "route-contracts/README.md",
+    "tests": "app/src/test/java/com/swallow/gyps/contract/RouteContractTest.kt"
+  }
+}
