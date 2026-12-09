@@ -71,11 +71,10 @@ dependencies {
     testImplementation libs.org.json
     androidTestImplementation libs.androidx.test.ext.junit
     androidTestImplementation libs.androidx.test.espresso.core
-    // ARouter
-        // Room
+    // Room
     ksp libs.room.compiler
     // Glide
-    ksp libs.glide.compiler
+    ksp libs.glide.ksp
     // Hilt
     implementation libs.hilt.android
     implementation libs.androidx.annotation

@@ -31,6 +31,7 @@ android {
     }
 }
 dependencies {
+    testImplementation libs.junit
     api fileTree(dir: "libs", include: ["*.jar"])
     api project(':swallow')
 //    api 'com.fly:swallow:1.0.3'

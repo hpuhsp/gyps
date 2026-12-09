@@ -101,7 +101,7 @@ dependencies {
         api libs.room.runtime
     ksp libs.room.compiler
     // 添加数据库测试支持
-    api libs.room.testing
+    testImplementation libs.room.testing
     //================================= Glide图片加载 =============================================//
         api libs.glide.core
     api libs.glide.okhttp3.integration

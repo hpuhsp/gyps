@@ -78,7 +78,7 @@ ls ~/.m2/repository/io/github/hpuhsp/dream-whale/2.0.0-rc.1/
 
 | 项 | `2.0.0-rc.1`（Phase 1） | Phase 2 |
 |---|---|---|
-| 路由 | `com.alibaba:arouter-api:1.5.2` + kapt | `cn.therouter:router` + `cn.therouter:apt`（KSP） |
+| 路由 | `com.alibaba:arouter-api:1.5.2` + kapt | `cn.therouter:router` + `cn.therouter:apt`（KSP，门面在 swallow 模块） |
 | 注解处理器 | Hilt/ARouter 走 kapt，Room/Glide 走 KSP | **全量 KSP，kapt = 0** |
 | Kotlin | `org.jetbrains.kotlin.android` 插件 | AGP 9 Built-in Kotlin（无插件） |
 | AGP 开关 | `builtInKotlin=false` / `newDsl=false` | 二者已删除（纯净模式） |
