@@ -22,6 +22,8 @@ abstract class BaseApplication : MultiDexApplication() {
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
+        // MMKV 必须在任何注入/KV 读取之前就绪（Hilt 在 super.onCreate 之前就会注入 Application）
+        initMMKV(base)
         if (appDelegate == null) this.appDelegate = AppDelegate(base)
         this.appDelegate?.attachBaseContext(base)
     }
@@ -30,16 +32,17 @@ abstract class BaseApplication : MultiDexApplication() {
         super.onCreate()
         initLoggerConfig()
         AppManager.getInstance().init(this)
-        initMMKV()
         appDelegate?.onCreate(this)
     }
 
     /**
-     * 初始化MMKV
+     * 初始化MMKV（Phase 3：提前到 attachBaseContext，并做幂等保护）
      */
-    private fun initMMKV() {
-        val rootDir: String = MMKV.initialize(this)
-        println("mmkv root: $rootDir")
+    private fun initMMKV(context: Context) {
+        if (MMKV.getRootDir().isNullOrEmpty()) {
+            val rootDir: String = MMKV.initialize(context.applicationContext)
+            println("mmkv root: $rootDir")
+        }
     }
 
     /**

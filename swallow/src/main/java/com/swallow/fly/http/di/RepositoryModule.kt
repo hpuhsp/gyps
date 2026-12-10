@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import com.swallow.fly.http.cache.LocalShareResource
+import com.swallow.fly.storage.KVStoreFactory
+import com.swallow.fly.storage.StorageNamespace
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -23,6 +25,7 @@ object RepositoryModule {
     @Provides
     @Singleton
     fun provideSharedPreferences(application: Application): SharedPreferences {
-        return application.getSharedPreferences("SH_omp", Context.MODE_PRIVATE)
+        // Phase 3：统一走 KV 工厂（MMKV 主写 + 旧 SP 镜像双写，可回滚）
+        return KVStoreFactory.sharedPreferences(application, StorageNamespace.SH_OMP)
     }
 }

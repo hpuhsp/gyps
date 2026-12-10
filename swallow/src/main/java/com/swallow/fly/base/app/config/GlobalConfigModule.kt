@@ -285,8 +285,6 @@ object GlobalConfigModule {
     private fun getAppCacheDB(application: Application): AppDataBase {
         return Room
             .databaseBuilder(application, AppDataBase::class.java, "fly_cache.db")
-            .fallbackToDestructiveMigration()
-            .allowMainThreadQueries()
             .build()
     }
 }

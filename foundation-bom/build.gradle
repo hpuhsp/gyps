@@ -1,0 +1,83 @@
+plugins {
+    id 'java-platform'
+    id 'maven-publish'
+}
+
+/**
+ * Phase 3 foundation-bom：双核（dream-whale + com.walle.mobile:base）与基础设施依赖的唯一版本约束入口。
+ * 只装 constraints，不含任何代码/资源/包名，因此不会影响 com.swallow.fly 的 namespace 与 R 归属。
+ *
+ * 下游用法：
+ *   implementation(platform("io.github.hpuhsp:foundation-bom:2.0.0-rc.1"))
+ *   implementation("io.github.hpuhsp:dream-whale")            // 无版本号
+ *   implementation("com.walle.mobile:base")                   // 无版本号
+ */
+group = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
+version = providers.gradleProperty('VERSION_NAME').getOrElse('2.0.0-rc.1')
+
+javaPlatform {
+    allowDependencies()
+}
+
+dependencies {
+    constraints {
+        //========================= 双核 =========================//
+        api 'io.github.hpuhsp:dream-whale:2.0.0-rc.1'
+        api 'com.walle.mobile:base:2.0.0-rc.1'
+
+        //========================= 网络 =========================//
+        api 'com.squareup.okhttp3:okhttp:5.1.0'
+        api 'com.squareup.okhttp3:logging-interceptor:5.1.0'
+        api 'com.squareup.retrofit2:retrofit:3.0.0'
+        api 'com.squareup.retrofit2:converter-gson:3.0.0'
+
+        //========================= 存储 =========================//
+        api 'androidx.room:room-runtime:2.8.5'
+        api 'androidx.room:room-ktx:2.8.5'
+        api 'androidx.room:room-compiler:2.8.5'
+        api 'androidx.room:room-testing:2.8.5'
+        api 'com.tencent:mmkv-static:2.2.4'
+
+        //========================= DI / 图片 / 路由 / 事件 =========================//
+        api 'com.google.dagger:hilt-android:2.61'
+        api 'com.google.dagger:hilt-compiler:2.61'
+        api 'com.github.bumptech.glide:glide:5.0.5'
+        api 'com.github.bumptech.glide:ksp:5.0.5'
+        api 'cn.therouter:router:1.4.0-rc1'
+        api 'cn.therouter:apt:1.4.0-rc1'
+        api 'org.greenrobot:eventbus:3.3.1'
+    }
+}
+
+publishing {
+    publications {
+        bom(MavenPublication) {
+            from components.javaPlatform
+            artifactId = 'foundation-bom'
+            pom {
+                name = 'Foundation BOM'
+                description = 'Endurance LoopForge foundation BOM: dream-whale + com.walle.mobile:base + infra versions'
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'localStaging'
+            url = uri(rootProject.layout.buildDirectory.dir('staging-repo'))
+        }
+        def remoteUrl = providers.gradleProperty('FOUNDATION_MAVEN_URL')
+                .orElse(providers.environmentVariable('FOUNDATION_MAVEN_URL')).orNull
+        if (remoteUrl) {   // Groovy 真值判断：未配置时为 null，不注册远端仓、也不调用 .get()
+            maven {
+                name = 'enterprise'
+                url = uri(remoteUrl)
+                credentials {
+                    username = providers.gradleProperty('FOUNDATION_MAVEN_USER')
+                            .orElse(providers.environmentVariable('FOUNDATION_MAVEN_USER')).orNull
+                    password = providers.gradleProperty('FOUNDATION_MAVEN_PASSWORD')
+                            .orElse(providers.environmentVariable('FOUNDATION_MAVEN_PASSWORD')).orNull
+                }
+            }
+        }
+    }
+}

@@ -86,3 +86,16 @@ ls ~/.m2/repository/io/github/hpuhsp/dream-whale/2.0.0-rc.1/
 | 公共 API | `ARouterManager.init/inject` | 签名不变，`ARouterManager.inject(target)` 新增；新增 `TheRouterCompat` |
 
 **对下游（comp-android / smartfactory / LivestockFarmingHub）的影响**：`ARouterManager` 的调用点不需要改；直接调用 `ARouter` 的代码需替换为 `ARouterManager.build(path)` 或 `TheRouterCompat.build(uri)`，并遵守 Fragment / `@JvmField` 两条禁忌（见 `MIGRATION_GUIDE.md` §3.1）。
+
+---
+
+## 7. Phase 3 增量（`feat/sop-phase3-foundation`）
+
+| 项 | `2.0.0-rc.1`（Phase 2） | Phase 3 |
+|---|---|---|
+| KV 后端 | 直接 `SharedPreferences`（`SH_omp` / `default_sp`） | `KVStoreFactory` → MMKV 主写 + 旧 SP 镜像双写，`FoundationConfig.kvBackend` 可回滚 |
+| Room | `allowMainThreadQueries` + destructive 升级 | 去两者；`exportSchema=true` 产出 `schemas/1.json`；新增 suspend API（同步 API 保留） |
+| 发布 | 仅 mavenLocal | 固定 `localStaging`（离线门禁）+ 条件远端仓（零凭据入库） |
+| 公共 ABI | — | 全部保持：`LocalShareResource(SharedPreferences)`、`getLong=Long.MAX_VALUE`、`AppDataBaseManager(AppDataBase)`、`ARouterManager`、`TheRouterCompat` |
+
+新增 `foundation-bom`（`io.github.hpuhsp:foundation-bom`）作为双核与基础设施的唯一版本约束入口，下游用 `platform(...)` 引入后无需再写版本号。

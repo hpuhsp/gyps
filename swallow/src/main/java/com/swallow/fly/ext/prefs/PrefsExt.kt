@@ -1,6 +1,7 @@
 package com.swallow.fly.ext.prefs
 
 import android.content.Context
+import com.swallow.fly.storage.KVStoreFactory
 import android.content.SharedPreferences
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -8,7 +9,8 @@ import kotlin.reflect.KProperty
 const val SP_NAME_DEFAULT = "default_sp"
 
 fun Context.sharedPreferences(spName: String = SP_NAME_DEFAULT): SharedPreferences =
-    getSharedPreferences(spName, Context.MODE_PRIVATE)
+    // Phase 3：统一走 KV 工厂（默认 MMKV 双写，可通过 FoundationConfig 回滚为纯 SP）
+    KVStoreFactory.sharedPreferences(this, spName)
 
 private inline fun <T> SharedPreferences.delegate(
     key: String? = null,

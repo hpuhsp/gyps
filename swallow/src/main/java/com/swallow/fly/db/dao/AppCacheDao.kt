@@ -32,4 +32,16 @@ interface AppCacheDao {
      */
     @Delete
     fun deleteCaches(vararg cacheEntities: AppCacheEntity?)
+
+    //=================================== Phase 3：协程（suspend）双轨 ===================================//
+    // 原同步方法完整保留（调用方零改动）；新代码请用 suspend 版本，避免主线程 IO。
+
+    @Query("SELECT * FROM app_cache WHERE cache_key = :key")
+    suspend fun loadCacheSuspend(key: String): AppCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSuspend(itemEntry: AppCacheEntity): Long
+
+    @Delete
+    suspend fun deleteCachesSuspend(vararg cacheEntities: AppCacheEntity?)
 }

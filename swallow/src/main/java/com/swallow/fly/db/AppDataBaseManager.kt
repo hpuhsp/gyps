@@ -63,6 +63,42 @@ class AppDataBaseManager @Inject constructor(val database: AppDataBase) {
         }
     }
 
+    //=================================== Phase 3：协程（suspend）双轨 ===================================//
+    // 原有同步 save/get/delete 完整保留（不套 runBlocking），新代码用下面这组 suspend 方法。
+
+    suspend fun saveSuspend(cacheId: Int, key: String, jsonData: String) {
+        repository.insertSuspend(
+            AppCacheEntity(cacheId, key, jsonData, System.currentTimeMillis())
+        )
+    }
+
+    suspend fun saveSuspend(cacheId: Int, key: String, item: Any): Long {
+        return repository.insertSuspend(
+            AppCacheEntity(
+                cacheId,
+                key,
+                toJson(item),
+                System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun getSuspend(key: String): String {
+        return repository.loadCacheSuspend(key)?.jsonData ?: ""
+    }
+
+    suspend fun <T> getSuspend(key: String, classOfT: Class<T>): T? {
+        val entity = repository.loadCacheSuspend(key)
+        return if (!entity?.jsonData.isNullOrEmpty()) toObject(entity!!.jsonData, classOfT) else null
+    }
+
+    suspend fun deleteSuspend(key: String) {
+        val cacheEntity = repository.loadCacheSuspend(key)
+        if (cacheEntity != null) {
+            repository.deleteCachesSuspend(cacheEntity)
+        }
+    }
+
     private val convert = GsonBuilder().disableHtmlEscaping().create()
 
     private fun toJson(o: Any): String {

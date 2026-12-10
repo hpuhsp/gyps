@@ -25,8 +25,6 @@ class GlobalConfiguration : ConfigModule {
             // 配置基础数据库
             val dataBase = Room
                 .databaseBuilder(it, AppDataBase::class.java, "gyps_test.db")
-                .fallbackToDestructiveMigration()
-                .allowMainThreadQueries()
                 .build()
             builder.cacheDB(dataBase)
             // App域名、网络参数配置

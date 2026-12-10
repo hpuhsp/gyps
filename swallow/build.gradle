@@ -11,6 +11,7 @@ tasks.withType(org.gradle.plugins.signing.Sign).configureEach {
 }
 
 android {
+
     namespace 'com.swallow.fly'
 
     compileSdk 36
@@ -49,10 +50,15 @@ android {
         checkReleaseBuilds true
     }
 }
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     api fileTree(dir: "libs", include: ["*.jar"])
     // Test
     testImplementation libs.junit
+    testImplementation libs.org.json
     androidTestImplementation libs.androidx.test.ext.junit
     androidTestImplementation libs.androidx.test.espresso.core
     //===============================AndroidX基础库================================================//
@@ -99,6 +105,7 @@ dependencies {
     api libs.eventbus
     //================================= Room数据库 ================================================//
         api libs.room.runtime
+        api libs.room.ktx
     ksp libs.room.compiler
     // 添加数据库测试支持
     testImplementation libs.room.testing
@@ -174,6 +181,32 @@ afterEvaluate {
                 groupId = providers.gradleProperty('GROUP').get()
                 artifactId = providers.gradleProperty('POM_ARTIFACT_ID').get()
                 version = providers.gradleProperty('VERSION_NAME').get()
+            }
+        }
+    }
+}
+
+//=============================Phase 3：发布（零凭据）==============================================>
+publishing {
+    repositories {
+        // 固定注册本地 staging：离线门禁可完整验证 pom/aar/module 产物
+        maven {
+            name = 'localStaging'
+            url = uri(rootProject.layout.buildDirectory.dir('staging-repo'))
+        }
+        // 远端仓库条件注册：未配置 URL 时完全不出现，也不会调用 .get() 抛异常
+        def remoteUrl = providers.gradleProperty('FOUNDATION_MAVEN_URL')
+                .orElse(providers.environmentVariable('FOUNDATION_MAVEN_URL')).orNull
+        if (remoteUrl) {   // Groovy 真值判断：未配置时为 null，不注册远端仓、也不调用 .get()
+            maven {
+                name = 'enterprise'
+                url = uri(remoteUrl)
+                credentials {
+                    username = providers.gradleProperty('FOUNDATION_MAVEN_USER')
+                            .orElse(providers.environmentVariable('FOUNDATION_MAVEN_USER')).orNull
+                    password = providers.gradleProperty('FOUNDATION_MAVEN_PASSWORD')
+                            .orElse(providers.environmentVariable('FOUNDATION_MAVEN_PASSWORD')).orNull
+                }
             }
         }
     }

@@ -14,7 +14,7 @@ import com.swallow.fly.db.dao.AppCacheDao
  */
 @Database(
     entities = [AppCacheEntity::class],
-    version = 1, exportSchema = false
+    version = 1, exportSchema = true
 )
 abstract class AppDataBase : RoomDatabase() {
     abstract fun getAppCacheDao(): AppCacheDao

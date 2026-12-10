@@ -160,3 +160,24 @@ kotlin { jvmToolchain(17) }
 1. 依赖回退：把坐标改回 `com.github.hpuhsp:gyps:1.4.5`，构建工具链回退到 AGP 8.x + Gradle 8.x；
 2. 本地产物清理：删除 `~/.m2/repository/io/github/hpuhsp/dream-whale/`；
 3. 源码回滚：所有升级都在隔离分支进行，`git reset --hard <基线>` 即可。
+
+---
+
+## 11. Phase 3：KV / Room 现代化（`feat/sop-phase3-foundation`）
+
+### 11.1 接入 BOM
+
+```kotlin
+implementation(platform("io.github.hpuhsp:foundation-bom:2.0.0-rc.1"))
+implementation("io.github.hpuhsp:dream-whale")   // 不再写版本号
+```
+
+### 11.2 KV：不用改调用点
+- `LocalShareResource` / `AppLocalResource` 的构造签名与 getter 未变，内部已由 `KVStoreFactory` 切到 MMKV 双写；
+- 需要回滚时：`FoundationConfig.kvBackend = KvBackend.LEGACY_SP_ONLY`（无需发版），数据因双写仍完整；
+- 新代码用 `KVStoreFactory.asyncStore(context, StorageNamespace.X)`（协程），后续可替换成 DataStore 实现。
+
+### 11.3 Room
+- `AppDataBase` 仍是 `version=1`，本次**没有** schema 变更；
+- 新代码用 `AppDataBaseManager.saveSuspend/getSuspend/deleteSuspend`，旧同步方法保留但不再允许主线程直连 DB；
+- 下次加表：`version=2` + `MIGRATION_1_2`，禁止再启用 `fallbackToDestructiveMigration()`。

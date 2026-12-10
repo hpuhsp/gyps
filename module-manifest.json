@@ -3,7 +3,7 @@
   "repo": "gyps",
   "artifact": "io.github.hpuhsp:dream-whale",
   "version": "2.0.0-rc.1",
-  "branch": "feat/sop-full-ksp-therouter",
+  "branch": "feat/sop-phase3-foundation",
   "toolchain": {
     "gradle": "9.6.0",
     "agp": "9.5.3",
@@ -61,16 +61,54 @@
       "routeMap": "app/src/main/assets/therouter/routeMap.json",
       "build": "./gradlew :app:assembleDebug",
       "doc": "app/MODULE.md"
+    },
+    {
+      "path": "foundation-bom",
+      "type": "java-platform",
+      "artifact": "io.github.hpuhsp:foundation-bom",
+      "purpose": "双核与基础设施版本唯一约束入口（只装 constraints，不含代码/资源）",
+      "build": "./gradlew :foundation-bom:generatePomFileForBomPublication"
     }
   ],
   "gates": {
     "default": "script_gate.py --tasks \"assembleDebug,testDebugUnitTest,publishToMavenLocal\"",
     "kaptCountMustBe": 0,
-    "forbiddenDependencies": ["com.alibaba:arouter-api", "com.android.support"]
+    "forbiddenDependencies": [
+      "com.alibaba:arouter-api",
+      "com.android.support"
+    ]
   },
   "contracts": {
     "routeSchema": "route-contracts/route-schema.json",
     "readme": "route-contracts/README.md",
     "tests": "app/src/test/java/com/swallow/gyps/contract/RouteContractTest.kt"
+  },
+  "storage": {
+    "strategy": "com.swallow.fly.storage.KVStore（SpKVStore / MmkvKVStore / MmkvSharedPreferencesAdapter）",
+    "factory": "com.swallow.fly.storage.KVStoreFactory.sharedPreferences(context, spName)",
+    "namespaces": [
+      "SH_omp",
+      "default_sp",
+      "equipment_sp",
+      "comprehensive_sp",
+      "config"
+    ],
+    "deviceIdentity": "dev_id.xml（保持独立 XML，不进 KV 后端）",
+    "backendSwitch": "FoundationConfig.kvBackend = MMKV_DUAL_WRITE（默认）| LEGACY_SP_ONLY（回滚）",
+    "migrationFlag": "__mmkv_migrated_v1__"
+  },
+  "room": {
+    "database": "com.swallow.fly.db.AppDataBase",
+    "version": 1,
+    "exportSchema": true,
+    "schema": "swallow/schemas/com.swallow.fly.db.AppDataBase/1.json",
+    "mainThreadQueries": false,
+    "destructiveMigration": false,
+    "suspendApi": "AppDataBaseManager.saveSuspend/getSuspend/deleteSuspend（同步方法保留）"
+  },
+  "publishing": {
+    "localStaging": "build/staging-repo（固定注册，离线门禁）",
+    "remote": "FOUNDATION_MAVEN_URL / _USER / _PASSWORD（条件注册，未配置不出现）",
+    "credentialsInRepo": false
   }
 }
