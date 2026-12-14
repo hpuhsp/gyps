@@ -2,6 +2,7 @@ package com.swallow.fly.http.manager
 
 import android.app.Application
 import android.content.Context
+import com.swallow.fly.base.repository.ErrorHandler
 import com.swallow.fly.http.ResponseErrorListener
 import retrofit2.Retrofit
 import javax.inject.Inject
@@ -19,7 +20,7 @@ class RepositoryManager @Inject constructor(
     private val application: Application,
     private val retrofit: Retrofit,
     private var errorListener: ResponseErrorListener
-) : IRepositoryManager {
+) : ErrorHandler, IRepositoryManager {
 
     override fun <T> obtainRetrofitService(service: Class<T>): T {
         return retrofit.create(service)
@@ -36,7 +37,7 @@ class RepositoryManager @Inject constructor(
     /**
      * 处理错误
      */
-    fun handleResponseError(cause: Throwable?): Throwable? {
+    override fun handleResponseError(cause: Throwable?): Throwable? {
         return errorListener.handleResponseError(cause)
     }
 

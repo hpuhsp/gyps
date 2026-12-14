@@ -1,26 +1,76 @@
 package com.swallow.fly.base.repository
 
 import com.swallow.fly.http.manager.RepositoryManager
+import com.swallow.fly.http.result.HttpResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import javax.inject.Inject
 
 /**
+ * 错误处理契约。
+ *
+ * `RepositoryManager` 实现它（Phase 3.5 起），因此 [BaseRepository] 可以在纯 JVM 单测里
+ * 用假实现替换掉「需要 Android Application / 网络栈」的真实实现（Moon M-1 的 testability seam）。
+ */
+interface ErrorHandler {
+    /**
+     * 把底层异常转换成对上层有意义的异常（例如把 HTTP 401 转成登录过期）。
+     * 返回 null 表示「不需要替换」，调用方应保留原异常。
+     */
+    fun handleResponseError(cause: Throwable?): Throwable?
+}
+
+/**
  * @Description:
- * 调用实例如下(注意Kotlin Flow操作符顺序)
- *  return flow {
- *  val response = obtainService(CommonService::class.java).fetchOfflineBasicData(userCode)
- *  emit(HttpResult.Success(response))
- *  }
- *  .retry(1)
- *  .flowOn(Dispatchers.IO)
- *  .catch {
- *  handleError(it)
- *  }
+ * 调用实例如下（注意 Kotlin Flow 操作符顺序；Phase 3.5 起推荐直接用 [safeApiFlow]）：
+ *
+ * ```
+ * fun fetchOfflineBasicData(userCode: String): Flow<HttpResult<OfflineBasicData>> =
+ *     safeApiFlow { obtainService(CommonService::class.java).fetchOfflineBasicData(userCode) }
+ * ```
+ *
+ * [safeApiFlow] 已经做了三件事：切 `Dispatchers.IO`、捕获异常、把异常交给 [handleError] 后
+ * 以 `HttpResult.Failure` 发射（**不会**引入 `HttpResult.Error` 之类的新变体）。
+ *
+ * 旧的写法（仍可用，等价于 `safeApiFlow` 的手写版）：
+ * ```
+ * return flow {
+ *     val response = obtainService(CommonService::class.java).fetchOfflineBasicData(userCode)
+ *     emit(HttpResult.Success(response))
+ * }
+ *     .retry(1)
+ *     .flowOn(Dispatchers.IO)
+ *     .catch { emit(HttpResult.Failure(handleError(it) ?: it)) }
+ * ```
  * @Author:   Hsp
  * @Email:    1101121039@qq.com
  * @CreateTime:     2020/8/24 12:00
- * @UpdateRemark:   更新说明：
+ * @UpdateRemark:    Phase 3.5：新增 ErrorHandler seam 与 safeApiFlow 模板方法，原有 API 全部保留
  */
 abstract class BaseRepository {
+
+    /**
+     * 测试/自定义注入用的错误处理来源。
+     *
+     * 只在通过 [BaseRepository] 的带参构造器创建时非空（见下方 `constructor(handler)`）；
+     * 生产路径永远是 Hilt 字段注入，此字段保持 null。
+     */
+    private var injectedHandler: ErrorHandler? = null
+
+    /** 生产用无参构造：Hilt 负责注入 [repositoryManager]。 */
+    constructor() : super()
+
+    /**
+     * 纯 JVM 测试用的构造器重载：直接传入错误处理实现（推荐传 `ErrorHandler` 假实现，
+     * 而不是伪造 final 的 `RepositoryManager`——后者需要 Android Application 与 Retrofit）。
+     */
+    protected constructor(handler: ErrorHandler) : this() {
+        injectedHandler = handler
+    }
+
     /**
      * 全局数据请求处理
      */
@@ -31,6 +81,15 @@ abstract class BaseRepository {
 //    RxCache
 
     /**
+     * 错误处理来源（seam）。
+     *
+     * 默认用 Hilt 注入的 [repositoryManager]；纯 JVM 单测里覆写它返回假实现即可，
+     * 不需要构造 Android `Application`，也不需要 mockito-inline。
+     */
+    protected open fun errorHandler(): ErrorHandler? =
+        injectedHandler ?: if (::repositoryManager.isInitialized) repositoryManager else null
+
+    /**
      *=====================================网络基本配置================================================
      */
     fun <T> obtainService(service: Class<T>): T {
@@ -38,6 +97,25 @@ abstract class BaseRepository {
     }
 
     fun handleError(cause: Throwable?): Throwable? {
-        return repositoryManager.handleResponseError(cause)
+        return errorHandler()?.handleResponseError(cause) ?: cause
     }
+
+    /**
+     * 统一的安全请求模板：IO 线程执行、异常转 `HttpResult.Failure`。
+     *
+     * - 成功：发射 `HttpResult.Success(call())`
+     * - 失败：发射 `HttpResult.Failure(handleError(t) ?: t)`
+     * - 协程取消：**原样抛出** `CancellationException`，不吞掉取消信号（否则 Flow 无法正常终止）
+     *
+     * 注意：`HttpResult` 只有 `Success` / `Failure` 两个变体，本方法不会新增 `Error`。
+     */
+    protected fun <T> safeApiFlow(call: suspend () -> T): Flow<HttpResult<T>> = flow {
+        try {
+            emit(HttpResult.Success(call()))
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (t: Throwable) {
+            emit(HttpResult.Failure(handleError(t) ?: t))
+        }
+    }.flowOn(Dispatchers.IO)
 }

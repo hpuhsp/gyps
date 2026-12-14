@@ -44,13 +44,21 @@ abstract class BaseActivity<VM : BaseViewModel, VB : ViewBinding> : AppCompatAct
      * 基础动态权限分类
      */
     companion object {
-        // 读写
+        // 读写（@Deprecated：Android 10 分区存储后语义已变，保留可用仅为兼容老代码）
+        @Deprecated(
+            message = "Android 10 分区存储后权限语义已变，新代码请用 MediaStore / SAF",
+            level = DeprecationLevel.WARNING
+        )
         val STORAGE_PERMISSIONS = arrayOf(
             Manifest.permission.READ_EXTERNAL_STORAGE,
             Manifest.permission.WRITE_EXTERNAL_STORAGE
         )
 
         // 相机访问
+        @Deprecated(
+            message = "Android 10 分区存储后权限语义已变，新代码请用 MediaStore / SAF",
+            level = DeprecationLevel.WARNING
+        )
         val CAMERA_PERMISSIONS = arrayOf(
             Manifest.permission.CAMERA,
             Manifest.permission.READ_EXTERNAL_STORAGE,
@@ -58,6 +66,10 @@ abstract class BaseActivity<VM : BaseViewModel, VB : ViewBinding> : AppCompatAct
         )
 
         // 通讯录
+        @Deprecated(
+            message = "Android 10 分区存储后权限语义已变，新代码请用 MediaStore / SAF",
+            level = DeprecationLevel.WARNING
+        )
         val CONTACTS_PERMISSIONS = arrayOf(
             Manifest.permission.WRITE_CONTACTS,
             Manifest.permission.GET_ACCOUNTS,
@@ -65,6 +77,10 @@ abstract class BaseActivity<VM : BaseViewModel, VB : ViewBinding> : AppCompatAct
         )
 
         // 拨号
+        @Deprecated(
+            message = "Android 10 分区存储后权限语义已变，新代码请用 MediaStore / SAF",
+            level = DeprecationLevel.WARNING
+        )
         val PHONE_CALL_PERMISSIONS = arrayOf(
             Manifest.permission.READ_CALL_LOG,
             Manifest.permission.READ_PHONE_STATE,
@@ -76,12 +92,20 @@ abstract class BaseActivity<VM : BaseViewModel, VB : ViewBinding> : AppCompatAct
         )
 
         // 日历
+        @Deprecated(
+            message = "Android 10 分区存储后权限语义已变，新代码请用 MediaStore / SAF",
+            level = DeprecationLevel.WARNING
+        )
         val CALENDAR_PERMISSIONS = arrayOf(
             Manifest.permission.READ_CALENDAR,
             Manifest.permission.WRITE_CALENDAR
         )
 
         // 录音
+        @Deprecated(
+            message = "Android 10 分区存储后权限语义已变，新代码请用 MediaStore / SAF",
+            level = DeprecationLevel.WARNING
+        )
         val RECORD_PERMISSIONS = arrayOf(
             Manifest.permission.READ_EXTERNAL_STORAGE,
             Manifest.permission.WRITE_EXTERNAL_STORAGE,
@@ -89,6 +113,10 @@ abstract class BaseActivity<VM : BaseViewModel, VB : ViewBinding> : AppCompatAct
         )
 
         // 短信收发
+        @Deprecated(
+            message = "Android 10 分区存储后权限语义已变，新代码请用 MediaStore / SAF",
+            level = DeprecationLevel.WARNING
+        )
         val SMS_PERMISSIONS = arrayOf(
             Manifest.permission.READ_SMS,
             Manifest.permission.RECEIVE_WAP_PUSH,
@@ -98,6 +126,10 @@ abstract class BaseActivity<VM : BaseViewModel, VB : ViewBinding> : AppCompatAct
         )
 
         // 位置
+        @Deprecated(
+            message = "Android 10 分区存储后权限语义已变，新代码请用 MediaStore / SAF",
+            level = DeprecationLevel.WARNING
+        )
         val GPS_PERMISSIONS = arrayOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -420,6 +452,11 @@ abstract class BaseActivity<VM : BaseViewModel, VB : ViewBinding> : AppCompatAct
     /**
      * 是否显示系统进度条控件，默认为false，显示自定义菊花转
      */
+    @Deprecated(
+        message = "ProgressDialog 已被系统标记 deprecated，新代码请使用 CustomProgressDialog",
+        replaceWith = ReplaceWith("return false"),
+        level = DeprecationLevel.WARNING
+    )
     override fun showSystemProgress(): Boolean {
         return false
     }

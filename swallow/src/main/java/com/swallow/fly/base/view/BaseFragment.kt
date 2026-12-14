@@ -53,6 +53,22 @@ abstract class BaseFragment<VM : BaseViewModel, VB : ViewBinding> : Fragment(), 
     protected val binding: VB
         get() = _binding as VB
 
+    /**
+     * 视图是否仍存活（`_binding` 在 `onDestroyView` 置空）。
+     * 下游在异步回调里访问 binding 前应先判断它，或使用 [withBinding]。
+     */
+    protected val isViewBindingAvailable: Boolean
+        get() = _binding != null
+
+    /**
+     * 仅在视图存活时执行 [block]，否则直接跳过（用于列表回调、异步回包等场景）。
+     */
+    protected fun withBinding(block: (VB) -> Unit) {
+        if (isViewBindingAvailable) {
+            block(_binding as VB)
+        }
+    }
+
     lateinit var mContext: Context
 
     /**
@@ -95,10 +111,12 @@ abstract class BaseFragment<VM : BaseViewModel, VB : ViewBinding> : Fragment(), 
 
     /**
      * 全局配置
+     *
+     * Phase 3.5：观察者绑定 `viewLifecycleOwner`（原来绑 `this`，Fragment 视图销毁后仍占着观察者，
+     * 用 `FragmentLiveDataObserve` 压制告警是掩盖问题——这里直接把根因去掉，不再需要 @SuppressLint）。
      */
-    @SuppressLint("FragmentLiveDataObserve")
     private fun initBaseActionEvent() {
-        mViewModel!!.pageStateEvent.observe(this, Observer {
+        mViewModel!!.pageStateEvent.observe(viewLifecycleOwner, Observer {
             when (it.event) {
                 EventArgs.SHOW_LOADING -> showLoading(getString(it.message), it.cancelEnable)
                 EventArgs.DO_NOTHING, EventArgs.HIDE_DIALOG -> hideDialog()
@@ -133,13 +151,32 @@ abstract class BaseFragment<VM : BaseViewModel, VB : ViewBinding> : Fragment(), 
         }
     }
 
+    /**
+     * Phase 3.5：视图销毁时释放 binding 与进度框（原来把 `_binding = null` 放在 `onDestroy`，
+     * Fragment 进回退栈时 view 已销毁但 binding 仍持有旧视图 → 泄漏，并在视图重建时把 dialog 留在窗口上）。
+     */
+    override fun onDestroyView() {
+        super.onDestroyView()
+        dismissLoadingDialogSafely()
+        _binding = null
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         if (useEventBus()) {
             EventBus.getDefault().unregister(this)
         }
-        loadingDialog.dismiss()
-        _binding = null
+        dismissLoadingDialogSafely()
+    }
+
+    /**
+     * 安全关闭进度框：`loadingDialog` 是 lateinit，`onCreateView` 之前或初始化失败时未赋值，
+     * 直接 `dismiss()` 会抛 `UninitializedPropertyAccessException`（Moon m-1 / m-2）。
+     */
+    private fun dismissLoadingDialogSafely() {
+        if (::loadingDialog.isInitialized) {
+            loadingDialog.dismiss()
+        }
     }
 
     /*=======================================抽象方法==============================================*/
@@ -151,8 +188,16 @@ abstract class BaseFragment<VM : BaseViewModel, VB : ViewBinding> : Fragment(), 
     }
 
     /**
-     * 是否显示系统进度条控件，默认为false，显示自定义菊花转
+     * 是否显示系统进度条控件，默认为false，显示自定义菊花转。
+     *
+     * @deprecated `ProgressDialog` 自 Android O 起已被系统标记为 deprecated，新代码请使用
+     * `CustomProgressDialog`（返回 false 或直接不覆写）。保留可用不删除，仅为不破坏既有子类。
      */
+    @Deprecated(
+        message = "ProgressDialog 已被系统标记 deprecated，新代码请使用 CustomProgressDialog",
+        replaceWith = ReplaceWith("return false"),
+        level = DeprecationLevel.WARNING
+    )
     override fun showSystemProgress(): Boolean {
         return false
     }
@@ -202,7 +247,7 @@ abstract class BaseFragment<VM : BaseViewModel, VB : ViewBinding> : Fragment(), 
      * 隐藏进度框
      */
     open fun hideDialog() {
-        loadingDialog.dismiss()
+        dismissLoadingDialogSafely()
     }
 
 

@@ -59,6 +59,8 @@ dependencies {
     // Test
     testImplementation libs.junit
     testImplementation libs.org.json
+    testImplementation libs.androidx.arch.core.testing      // InstantTaskExecutorRule（LiveData 单测）
+    testImplementation libs.kotlinx.coroutines.test          // runTest（StateFlow / Channel 单测）
     androidTestImplementation libs.androidx.test.ext.junit
     androidTestImplementation libs.androidx.test.espresso.core
     //===============================AndroidX基础库================================================//
@@ -71,6 +73,7 @@ dependencies {
     api libs.androidx.swiperefreshlayout
 
     api libs.androidx.fragment.ktx
+    api libs.androidx.activity.ktx   // ModernActivity 的 by viewModels()
     api libs.androidx.hilt.navigation.fragment
 
     api libs.androidx.legacy.support.v4
