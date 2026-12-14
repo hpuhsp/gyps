@@ -7,6 +7,8 @@ import com.swallow.fly.base.event.EventArgs
 import com.swallow.fly.base.viewmodel.BaseViewModel
 import com.swallow.fly.base.viewmodel.NonStickyLiveData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -91,5 +93,57 @@ class BaseViewModelNonStickyTest {
 
         assertEquals(listOf(EventArgs.KILL_APP), events)
         vm.pageStateEvent.removeObserver(observer)
+    }
+
+    @Test
+    fun `a brand new observer after rotation never receives the previous event`() {
+        val live = NonStickyLiveData<String>()
+        val firstBatch = mutableListOf<String>()
+        val firstObserver = Observer<String> { firstBatch.add(it) }
+
+        live.observeForever(firstObserver)
+        live.set("event-1")
+        live.removeObserver(firstObserver)
+
+        // 模拟旋转：Fragment 重建后在 onViewCreated 里新建了一个全新的 Observer 实例
+        val secondBatch = mutableListOf<String>()
+        val secondObserver = Observer<String> { secondBatch.add(it) }
+        live.observeForever(secondObserver)
+
+        assertTrue("全新 Observer 实例不应收到已消费的旧事件，实际=$secondBatch", secondBatch.isEmpty())
+
+        live.set("event-2")
+        assertEquals("新事件必须仍可投递", listOf("event-2"), secondBatch)
+    }
+
+    @Test
+    fun `base view model new observer instance after re-subscribe gets no replay`() {
+        val vm = BaseViewModel()
+        val before = mutableListOf<String>()
+        val o1 = Observer<BaseStateEvent> { before.add(it.toastMsg) }
+        vm.pageStateEvent.observeForever(o1)
+
+        vm.showToast("旧 Toast")
+        vm.pageStateEvent.removeObserver(o1)
+
+        val after = mutableListOf<String>()
+        val o2 = Observer<BaseStateEvent> { after.add(it.toastMsg) }
+        vm.pageStateEvent.observeForever(o2)
+
+        assertTrue("重建后的新观察者不应重放旧 Toast，实际=$after", after.isEmpty())
+
+        vm.showToast("新 Toast")
+        assertEquals(listOf("新 Toast"), after)
+    }
+
+    @Test
+    fun `no strong reference is kept to emitted values`() {
+        val live = NonStickyLiveData<String>()
+        val field = NonStickyLiveData::class.java.declaredFields.firstOrNull { it.name == "versionOf" }
+        assertNull("不应再存在 versionOf（IdentityHashMap 会强引用事件值，造成泄漏）", field)
+
+        val seenByField = NonStickyLiveData::class.java.declaredFields.first { it.name == "seenBy" }
+        seenByField.isAccessible = true
+        assertTrue("观察者表必须是弱引用实现", seenByField.get(live) is java.util.WeakHashMap<*, *>)
     }
 }
