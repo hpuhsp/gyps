@@ -41,7 +41,13 @@ object KVStoreFactory {
         }
     }
 
-    /** 取某个命名空间的 [KVStore]（策略对象，供新代码直接使用） */
+    /**
+     * 取某个命名空间的 [KVStore]（策略对象，供新代码直接使用）。
+     *
+     * **不镜像旧 SP**：返回的是纯 [MmkvKVStore]（或回滚时的 [SpKVStore]），写只落到一个后端。
+     * 需要「回滚到旧版本后数据还在」的旧命名空间请用 [sharedPreferences]（适配器带镜像双写）；
+     * 新命名空间建议用本方法，避免无谓的 XML 双写。
+     */
     fun kvStore(context: Context, spName: String): KVStore {
         val legacy = context.getSharedPreferences(spName, Context.MODE_PRIVATE)
         return when (FoundationConfig.kvBackend) {
@@ -53,7 +59,12 @@ object KVStoreFactory {
         }
     }
 
-    /** 取某个命名空间的异步 KV（DataStore 渐进接口的过渡实现） */
+    /**
+     * 取某个命名空间的异步 KV（DataStore 渐进接口的过渡实现，委托 [kvStore]）。
+     *
+     * **同样不镜像旧 SP**，回滚边界与 [kvStore] 一致：切回 `LEGACY_SP_ONLY` 后请自行从旧 SP 迁移
+     * （或改用 [sharedPreferences] 走适配器的导入流程）。
+     */
     fun asyncStore(context: Context, spName: String): AsyncKeyValueStore =
         BlockingAsyncKeyValueStore(kvStore(context, spName))
 }

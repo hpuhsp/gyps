@@ -34,7 +34,8 @@
       "type": "library",
       "routes": "none",
       "build": "./gradlew :swallow:assembleDebug",
-      "doc": "swallow/MODULE.md"
+      "doc": "swallow/MODULE.md",
+      "published": true
     },
     {
       "path": "base",
@@ -43,7 +44,8 @@
       "routes": "facade-only",
       "routeFacade": "com.hsp.resource.router.ARouterManager",
       "build": "./gradlew :base:assembleDebug",
-      "doc": "base/MODULE.md"
+      "doc": "base/MODULE.md",
+      "published": false
     },
     {
       "path": "msc",
@@ -51,7 +53,8 @@
       "type": "library",
       "routes": "none",
       "build": "./gradlew :msc:assembleDebug",
-      "doc": "msc/MODULE.md"
+      "doc": "msc/MODULE.md",
+      "published": false
     },
     {
       "path": "app",
@@ -60,7 +63,8 @@
       "routes": "routeMap.json",
       "routeMap": "app/src/main/assets/therouter/routeMap.json",
       "build": "./gradlew :app:assembleDebug",
-      "doc": "app/MODULE.md"
+      "doc": "app/MODULE.md",
+      "published": false
     },
     {
       "path": "foundation-bom",

@@ -40,3 +40,11 @@ interface KVStore {
 
     fun allKeys(): Set<String>
 }
+
+/**
+ * 可选能力：能报出某个键在 backend 里的运行时类型（`String` / `Int` / `Long` / `Float` / `Boolean` / `StringSet`）。
+ * [MmkvSharedPreferencesAdapter.getAll] 用它在旧 SP 没有该键时按真实类型读，避免非 String 键退化成 ""。
+ */
+interface KVStoreTypeProbe {
+    fun typeOf(key: String): String?
+}
