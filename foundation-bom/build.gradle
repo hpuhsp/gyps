@@ -1,6 +1,7 @@
 plugins {
     id 'java-platform'
     id 'maven-publish'
+    id 'signing'
 }
 
 /**
@@ -13,7 +14,7 @@ plugins {
  *   implementation("com.walle.mobile:base")                   // 无版本号
  */
 group = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
-version = providers.gradleProperty('VERSION_NAME').getOrElse('2.0.0-rc.1')
+version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha01')
 
 javaPlatform {
     allowDependencies()
@@ -22,7 +23,7 @@ javaPlatform {
 dependencies {
     constraints {
         //========================= 双核 =========================//
-        api 'io.github.hpuhsp:dream-whale:2.0.0-rc.1'
+        api 'io.github.hpuhsp:dream-whale:3.0.0-alpha01'
         api 'com.walle.mobile:base:2.0.0-rc.1'
 
         //========================= 网络 =========================//
@@ -55,8 +56,31 @@ publishing {
             from components.javaPlatform
             artifactId = 'foundation-bom'
             pom {
-                name = 'Foundation BOM'
-                description = 'Endurance LoopForge foundation BOM: dream-whale + com.walle.mobile:base + infra versions'
+                name = providers.gradleProperty('POM_BOM_NAME').getOrElse('Foundation BOM')
+                description = providers.gradleProperty('POM_BOM_DESCRIPTION')
+                        .getOrElse('Endurance LoopForge foundation BOM: dream-whale + com.walle.mobile:base + infra versions')
+                url = providers.gradleProperty('POM_URL').getOrElse('https://github.com/hpuhsp/Gyps/')
+                inceptionYear = providers.gradleProperty('POM_INCEPTION_YEAR').getOrElse('2025')
+                licenses {
+                    license {
+                        name = providers.gradleProperty('POM_LICENSE_NAME').getOrElse('The Apache Software License, Version 2.0')
+                        url = providers.gradleProperty('POM_LICENSE_URL').getOrElse('https://www.apache.org/licenses/LICENSE-2.0.txt')
+                        distribution = providers.gradleProperty('POM_LICENSE_DIST').getOrElse('repo')
+                    }
+                }
+                developers {
+                    developer {
+                        id = providers.gradleProperty('POM_DEVELOPER_ID').getOrElse('hpuhsp')
+                        name = providers.gradleProperty('POM_DEVELOPER_NAME').getOrElse('Leo')
+                        url = providers.gradleProperty('POM_DEVELOPER_URL').getOrElse('https://github.com/hpuhsp/')
+                        email = providers.gradleProperty('POM_DEVELOPER_EMAIL').getOrElse('')
+                    }
+                }
+                scm {
+                    url = providers.gradleProperty('POM_SCM_URL').getOrElse('https://github.com/hpuhsp/gyps')
+                    connection = providers.gradleProperty('POM_SCM_CONNECTION').getOrElse('scm:git:github.com/hpuhsp/gyps.git')
+                    developerConnection = providers.gradleProperty('POM_SCM_DEV_CONNECTION').getOrElse('scm:git:ssh://github.com/hpuhsp/gyps.git')
+                }
             }
         }
     }
@@ -80,4 +104,26 @@ publishing {
             }
         }
     }
+}
+
+//=============================Maven Central 签名（条件）========================================>
+// 只有配置了签名凭据才启用；未配置时 publishToMavenLocal / 离线门禁完全不受影响。
+def gnupgKeyName = providers.gradleProperty('signing.gnupg.keyName').getOrElse('').trim()
+def inMemoryKey = providers.gradleProperty('signingInMemoryKey').orNull
+        ?: providers.environmentVariable('ORG_GRADLE_PROJECT_signingInMemoryKey').orNull
+def inMemoryPassword = providers.gradleProperty('signingInMemoryPassword').orNull
+        ?: providers.environmentVariable('ORG_GRADLE_PROJECT_signingInMemoryPassword').orNull
+
+if (inMemoryKey || gnupgKeyName) {
+    signing {
+        required = true
+        if (inMemoryKey) {
+            useInMemoryPgpKeys(inMemoryKey, inMemoryPassword)
+        } else {
+            useGpgCmd()
+        }
+        sign publishing.publications.bom
+    }
+} else {
+    logger.lifecycle("[signing] foundation-bom：未配置签名凭据，跳过发布签名")
 }

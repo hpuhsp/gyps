@@ -14,3 +14,23 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.hilt) apply false
 }
+
+//=============================Maven Central Bundle（Phase 3.6）=================================>
+// 把本地 staging-repo 里的 dream-whale 与 foundation-bom 打包成 Central Portal 需要的 ZIP。
+// 只打包、不上传；上传由 scripts/publish-central-bundle.ps1 负责（默认干跑）。
+tasks.register('packageCentralBundle', Zip) {
+    group = 'publishing'
+    description = '打包 io/github/hpuhsp/{dream-whale,foundation-bom} 的 staging 产物为 Central Portal bundle（不上传）'
+
+    def version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha01')
+    def stagingDir = layout.buildDirectory.dir('staging-repo')
+
+    from(stagingDir) {
+        include "io/github/hpuhsp/dream-whale/${version}/**"
+        include "io/github/hpuhsp/foundation-bom/${version}/**"
+        // Central Portal 需要 .md5 与 .sha1 校验文件；排除 sha256/sha512 即可
+        exclude '**/*.sha256', '**/*.sha512'
+    }
+    archiveFileName.set("central-bundle-${version}.zip")
+    destinationDirectory.set(layout.buildDirectory.dir('central-bundles'))
+}

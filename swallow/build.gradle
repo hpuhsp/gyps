@@ -3,6 +3,7 @@ plugins {
     id 'com.google.dagger.hilt.android'
     id 'com.google.devtools.ksp'
     id 'maven-publish'
+    id 'signing'
 }
 
 // 本地联调阶段（publishToMavenLocal）不执行签名：不读取、不依赖任何签名材料（C1 红线）
@@ -176,16 +177,88 @@ dependencies {
 // 不使用 vanniktech 插件（0.34.0 在 AGP 9 new DSL 下找不到 release variant）；
 // 坐标沿用 gradle.properties 的 GROUP / POM_ARTIFACT_ID / VERSION_NAME。
 // 只允许 publishToMavenLocal，禁止发远端仓库。
+//=============================Maven Central 合规（Phase 3.6）===================================>
+// Maven Central 校验要求：POM 必填元数据 + -sources.jar + -javadoc.jar + GPG 签名（.asc）。
+// 全部条件化：未配置签名凭据时 publishToMavenLocal / 离线门禁照常通过。
+def gpf = { String key, String fallback = '' ->
+    providers.gradleProperty(key).getOrElse(fallback)
+}
+
+// Android 库没有标准 javadoc 流程，产出「空 javadoc jar」即可满足 Central 的制品要求
+def javadocJarTask = tasks.register('javadocJar', Jar) {
+    archiveClassifier.set('javadoc')
+    // 不放任何内容：Central 只校验制品存在与签名，不校验内容
+}
+
 afterEvaluate {
     publishing {
         publications {
             release(MavenPublication) {
                 from components.release
-                groupId = providers.gradleProperty('GROUP').get()
-                artifactId = providers.gradleProperty('POM_ARTIFACT_ID').get()
-                version = providers.gradleProperty('VERSION_NAME').get()
+                groupId = gpf('GROUP')
+                artifactId = gpf('POM_ARTIFACT_ID')
+                version = gpf('VERSION_NAME')
+
+                artifact javadocJarTask
+
+                pom {
+                    name = gpf('POM_NAME', 'Gyps')
+                    description = gpf('POM_DESCRIPTION')
+                    url = gpf('POM_URL', 'https://github.com/hpuhsp/Gyps/')
+                    inceptionYear = gpf('POM_INCEPTION_YEAR', '2025')
+
+                    licenses {
+                        license {
+                            name = gpf('POM_LICENSE_NAME', 'The Apache Software License, Version 2.0')
+                            url = gpf('POM_LICENSE_URL', 'https://www.apache.org/licenses/LICENSE-2.0.txt')
+                            distribution = gpf('POM_LICENSE_DIST', 'repo')
+                        }
+                    }
+                    developers {
+                        developer {
+                            id = gpf('POM_DEVELOPER_ID', 'hpuhsp')
+                            name = gpf('POM_DEVELOPER_NAME', 'Leo')
+                            url = gpf('POM_DEVELOPER_URL', 'https://github.com/hpuhsp/')
+                            email = gpf('POM_DEVELOPER_EMAIL')
+                        }
+                    }
+                    scm {
+                        url = gpf('POM_SCM_URL', 'https://github.com/hpuhsp/gyps')
+                        connection = gpf('POM_SCM_CONNECTION', 'scm:git:github.com/hpuhsp/gyps.git')
+                        developerConnection = gpf('POM_SCM_DEV_CONNECTION', 'scm:git:ssh://github.com/hpuhsp/gyps.git')
+                    }
+                }
             }
         }
+    }
+
+    // ---------- 条件签名：只在「配了 gpg keyName」或「配了 in-memory key」时启用 ----------
+    // 1) 本机 GnuPG：-Psigning.gnupg.keyName=<指纹> [signing.gnupg.executable=... signing.gnupg.passphrase=...]
+    // 2) CI：ORG_GRADLE_PROJECT_signingInMemoryKey / signingKey + signingPassword
+    def gnupgKeyName = gpf('signing.gnupg.keyName').trim()
+    def inMemoryKey = (providers.gradleProperty('signingInMemoryKey').orNull
+            ?: providers.environmentVariable('ORG_GRADLE_PROJECT_signingInMemoryKey').orNull)
+    def inMemoryPassword = (providers.gradleProperty('signingInMemoryPassword').orNull
+            ?: providers.environmentVariable('ORG_GRADLE_PROJECT_signingInMemoryPassword').orNull)
+
+    if (inMemoryKey || gnupgKeyName) {
+        signing {
+            required = true
+            if (inMemoryKey) {
+                useInMemoryPgpKeys(inMemoryKey, inMemoryPassword)
+            } else {
+                // GnuPG 2.5 走 keyboxd：用外部 gpg 命令而不是 Java BC 读 ~/.gnupg
+                def gpgExec = gpf('signing.gnupg.executable').trim()
+                if (gpgExec) {
+                    useGpgCmd()
+                } else {
+                    useGpgCmd()
+                }
+            }
+            sign publishing.publications.release
+        }
+    } else {
+        logger.lifecycle("[signing] 未配置签名凭据（signing.gnupg.keyName / signingInMemoryKey），跳过发布签名；publishToMavenLocal 与离线门禁不受影响")
     }
 }
 
