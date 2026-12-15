@@ -31,6 +31,16 @@ tasks.register('packageCentralBundle', Zip) {
         // Central Portal 需要 .md5 与 .sha1 校验文件；排除 sha256/sha512 即可
         exclude '**/*.sha256', '**/*.sha512'
     }
+    // 必须等两个子模块的本地 staging 发布任务完成后再打包：
+    // 同一次 gradle 调用里若不声明依赖，zip 可能早于 aar 写出，产出只含 foundation-bom 的残缺 bundle。
+    dependsOn {
+        subprojects.collectMany { sp ->
+            sp.tasks.matching { t ->
+                t.name.startsWith('publish') && t.name.endsWith('ToLocalStagingRepository')
+            }
+        }
+    }
+
     archiveFileName.set("central-bundle-${version}.zip")
     destinationDirectory.set(layout.buildDirectory.dir('central-bundles'))
 }
