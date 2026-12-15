@@ -22,7 +22,7 @@ tasks.register('packageCentralBundle', Zip) {
     group = 'publishing'
     description = '打包 io/github/hpuhsp/{dream-whale,foundation-bom} 的 staging 产物为 Central Portal bundle（不上传）'
 
-    def version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha01')
+    def version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha02')
     def stagingDir = layout.buildDirectory.dir('staging-repo')
 
     from(stagingDir) {

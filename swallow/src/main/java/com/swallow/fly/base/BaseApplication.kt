@@ -40,7 +40,10 @@ abstract class BaseApplication : MultiDexApplication() {
      */
     private fun initMMKV(context: Context) {
         if (MMKV.getRootDir().isNullOrEmpty()) {
-            val rootDir: String = MMKV.initialize(context.applicationContext)
+            // attachBaseContext 阶段 Application 尚未 attach，context.applicationContext 恒为 null，
+            // 直接传 applicationContext 会让 MMKV.initialize 内的 getFilesDir() 触发 NPE（真机冒烟 Blocker）。
+            // 这里使用 attachBaseContext 传入的 base Context；若已是 Application 实例则与其等价。
+            val rootDir: String = MMKV.initialize(context)
             println("mmkv root: $rootDir")
         }
     }
