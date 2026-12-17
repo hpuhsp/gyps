@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
+import com.swallow.fly.base.app.config.FoundationConfig
 import com.therouter.TheRouter
 import com.therouter.router.Navigator
 
@@ -21,10 +22,21 @@ import com.therouter.router.Navigator
  */
 object ARouterManager {
     /**
-     * 可配置模块初始化操作
+     * 可配置模块初始化操作。
+     *
+     * 3.0.0-alpha03：`TheRouter.isDebug` 不再硬编码为 `true`，改为读取
+     * [com.swallow.fly.base.app.config.FoundationConfig.isDebug]（默认 `false`，release 安全）；
+     * 宿主在 Application 初始化阶段通过 `FoundationConfig.Builder.isDebug(BuildConfig.DEBUG)` 打开调试。
      */
     fun init(app: Application) {
-        TheRouter.isDebug = true
+        init(app, FoundationConfig.currentOrNull()?.isDebug ?: false)
+    }
+
+    /**
+     * 显式指定 debug 开关的初始化重载（新增，3.0.0-alpha03）。
+     */
+    fun init(app: Application, debug: Boolean) {
+        TheRouter.isDebug = debug
         TheRouter.init(app)
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {

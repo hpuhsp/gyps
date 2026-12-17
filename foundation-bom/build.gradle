@@ -14,7 +14,7 @@ plugins {
  *   implementation("com.walle.mobile:base")                   // 无版本号
  */
 group = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
-version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha02')
+version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha03')
 
 javaPlatform {
     allowDependencies()
@@ -23,7 +23,7 @@ javaPlatform {
 dependencies {
     constraints {
         //========================= 双核 =========================//
-        api 'io.github.hpuhsp:dream-whale:3.0.0-alpha02'
+        api 'io.github.hpuhsp:dream-whale:3.0.0-alpha03'
         api 'com.walle.mobile:base:2.0.0-rc.1'
 
         //========================= 网络 =========================//

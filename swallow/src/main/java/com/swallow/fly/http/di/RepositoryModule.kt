@@ -19,7 +19,8 @@ object RepositoryModule {
     @Provides
     @Singleton
     fun provideUserInfoRepository(sharedPreferences: SharedPreferences): LocalShareResource {
-        return LocalShareResource.getInstance(sharedPreferences)
+        // 3.0.0-alpha03：直接用 @Inject 构造器，不再经手动单例 getInstance（避免 Hilt 之外的第二真相源）
+        return LocalShareResource(sharedPreferences)
     }
     
     @Provides

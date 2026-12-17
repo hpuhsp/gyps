@@ -66,7 +66,8 @@ object ClientModule {
         @Nullable configuration: OkhttpConfiguration?,
         builder: OkHttpClient.Builder,
         @HandlerRequestInterceptor intercept: Interceptor,
-//        @Nullable interceptors: List<Interceptor>?,
+        // 3.0.0-alpha03：GlobalConfigModule.Builder.addInterceptor 注册的业务拦截器（累加语义）
+        interceptors: List<@JvmSuppressWildcards Interceptor>,
         @Nullable handler: GlobalHttpHandler?
     ): OkHttpClient {
         builder
@@ -81,12 +82,10 @@ object ClientModule {
                 }
             })
         builder.addInterceptor(intercept)
-        //如果外部提供了 Interceptor 的集合则遍历添加
-//        if (!interceptors.isNullOrEmpty()) {
-//            for (item in interceptors) {
-//                builder.addInterceptor(item)
-//            }
-//        }
+        // 业务自定义拦截器（在框架拦截器之后、configuration 之前装配，保持原有扩展点顺序）
+        for (item in interceptors) {
+            builder.addInterceptor(item)
+        }
         
         configuration?.configOkhttp(application, builder)
         return RetrofitUrlManager.getInstance().with(builder)

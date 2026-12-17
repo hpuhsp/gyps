@@ -82,6 +82,9 @@ dependencies {
     ksp libs.therouter.apt
     ksp libs.hilt.compiler
 
+    // 3.0.0-alpha03：swallow 的 api→implementation 收敛后，直接使用这些库的消费方需自行声明
+    implementation libs.glide.okhttp3.integration
+
     implementation project(':msc')
     implementation project(':base')
 }

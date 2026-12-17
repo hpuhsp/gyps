@@ -19,7 +19,10 @@ object KVStoreFactory {
         if (MMKV.getRootDir().isNullOrEmpty()) {
             synchronized(this) {
                 if (MMKV.getRootDir().isNullOrEmpty()) {
-                    MMKV.initialize(context.applicationContext)
+                    // attachBaseContext 阶段 applicationContext 可能为 null；非空时优先用
+                    // Application Context（避免持有 Activity/Base Context 泄漏），否则退回传入 context。
+                    val appContext = context.applicationContext ?: context
+                    MMKV.initialize(appContext)
                 }
             }
         }

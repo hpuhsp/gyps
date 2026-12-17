@@ -1,79 +1,53 @@
 package com.swallow.fly.http
 
 import android.content.Context
-import android.net.ParseException
-import com.google.gson.JsonIOException
-import com.google.gson.JsonParseException
-import com.swallow.fly.utils.FastUtils
-import org.json.JSONException
-import retrofit2.HttpException
+import com.swallow.fly.http.error.DefaultErrorMapper
+import com.swallow.fly.http.error.ErrorDisplayStrategy
+import com.swallow.fly.http.error.ErrorMapper
+import com.swallow.fly.http.error.ToastErrorDisplayStrategy
 import timber.log.Timber
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * @Description: 自定义全局错误处理
+ * @Description: 自定义全局错误处理（3.0.0-alpha03 去 UI 化）。
+ *
+ * 职责拆分（Strategy）：
+ * - [ErrorMapper]：`Throwable → HttpError`（纯函数，文案映射）；
+ * - [ErrorDisplayStrategy]：`HttpError → 怎么展示`（默认 `NoOpErrorDisplayStrategy`，库不再直接弹 Toast）。
+ *
+ * `handleResponseError` 返回值语义保持不变：返回原异常（`ErrorHandler` seam 会回落到原异常给
+ * `HttpResult.Failure`）。
+ *
+ * 兼容：旧 `ResponseErrorListenerImpl(context)` 构造器保留（行为 = 默认映射 + Toast），
+ * 供 3.0.0-alpha02 及之前的下游源码直接使用；已标记 @Deprecated，建议改用
+ * `FoundationConfig.Builder.errorDisplayStrategy(ToastErrorDisplayStrategy(context))` 或
+ * 传无参 Hilt 注入的 `ResponseErrorListenerImpl`。
+ *
  * @Author:   Hsp
  * @Email:    1101121039@qq.com
  * @CreateTime:     2020/9/12 17:37
- * @UpdateRemark:   更新说明：
+ * @UpdateRemark:    3.0.0-alpha03：Toast 移出网络层（ErrorMapper + ErrorDisplayStrategy）
  */
 @Singleton
-class ResponseErrorListenerImpl @Inject constructor(val context: Context) :
-    ResponseErrorListener {
-
-    private fun convertStatusCode(httpException: HttpException): String? {
-        return when {
-            httpException.code() == 500 -> {
-                "服务器发生错误"
-            }
-            httpException.code() == 404 -> {
-                "请求地址不存在"
-            }
-            httpException.code() == 403 -> {
-                // 跳转到登录界面
-                "请求被服务器拒绝"
-            }
-            httpException.code() == 401 -> {
-                "未授权"
-            }
-            httpException.code() == 307 -> {
-                "请求被重定向到其他页面"
-            }
-            else -> {
-                httpException.message()
-            }
-        }
-    }
+class ResponseErrorListenerImpl @Inject constructor(
+    private val errorMapper: ErrorMapper,
+    private val errorDisplayStrategy: ErrorDisplayStrategy
+) : ResponseErrorListener {
 
     /**
-     * 这里不光只能打印错误, 还可以根据不同的错误做出不同的逻辑处理
-     * 这里只是对几个常用错误进行简单的处理, 展示这个类的用法, 在实际开发中请您自行对更多错误进行更严谨的处理
+     * 旧构造器（兼容 alpha02 下游）：等价于「默认映射 + Toast 展示」。
      */
+    @Deprecated(
+        "改为构造注入 (ErrorMapper, ErrorDisplayStrategy)，或在 FoundationConfig.Builder " +
+            "显式配置 errorDisplayStrategy(ToastErrorDisplayStrategy(context))"
+    )
+    constructor(context: Context) : this(DefaultErrorMapper(), ToastErrorDisplayStrategy(context))
+
     override fun handleResponseError(t: Throwable?): Throwable? {
-        if (null == t) {
-            FastUtils.makeText(context, "未知错误")
-            return t
-        }
-
+        val error = errorMapper.map(t)
         Timber.tag("Catch-Error").w(t?.message)
-        var msg: String? = "未知错误"
-        if (t is UnknownHostException) {
-            msg = "网络不可用"
-        } else if (t is SocketTimeoutException) {
-            msg = "请求网络超时"
-        } else if (t is HttpException) {
-            msg = convertStatusCode(t)
-        } else if (t is JsonParseException || t is ParseException || t is JSONException || t is JsonIOException) {
-            msg = "数据解析错误"
-        } else if (t is ConnectException) {
-            msg = "连接服务器失败，请检查网络~"
-        }
-
-        FastUtils.makeText(context, msg)
+        errorDisplayStrategy.display(error)
         return t
     }
 }

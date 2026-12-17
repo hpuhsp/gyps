@@ -3,8 +3,8 @@ package com.swallow.fly.http.interceptor
 import androidx.annotation.Nullable
 import com.swallow.fly.http.printer.CharacterHandler
 import com.swallow.fly.http.printer.FormatPrinter
+import com.swallow.fly.http.crypto.SafeBodyBuffer
 import com.swallow.fly.utils.UrlEncoderUtils
-import com.swallow.fly.utils.ZipHelper
 import okhttp3.*
 import okio.Buffer
 import timber.log.Timber
@@ -126,13 +126,14 @@ class RequestInterceptor @Inject constructor() : Interceptor {
     }
 
     /**
-     * 打印响应结果
+     * 读取响应结果文本（有界窥视，3.0.0-alpha03）。
      *
-     * @param request     [Request]
-     * @param response    [Response]
-     * @param logResponse 是否打印响应结果
-     * @return 解析后的响应结果
-     * @throws IOException
+     * - 不再全量读取响应体入内存（旧实现 request(Long.MAX_VALUE)），最多读取 [MAX_LOG_BODY_BYTES]（默认 256 KB）；
+     * - 不再手工 gzip/zlib 解压：OkHttp 的 `BridgeInterceptor` 已透明解压，`Content-Encoding` 层
+     *   在应用拦截器看到时通常是已解码明文（旧实现的二次解压属冗余且易触发边界错误）；
+     * - 只 peek 不消费原始 body，调用方（含 `GlobalHttpHandler`）仍可完整读取响应。
+     *
+     * @return 截断后的响应文本；不可解析或读取失败返回空串/错误串（与旧行为一致，不抛）。
      */
     @Nullable
     @Throws(IOException::class)
@@ -142,60 +143,11 @@ class RequestInterceptor @Inject constructor() : Interceptor {
         logResponse: Boolean
     ): String? {
         return try {
-            //读取服务器返回的结果
-            val responseBody = response.newBuilder().build().body
-            val source = responseBody!!.source()
-            source.request(Long.MAX_VALUE) // Buffer the entire body.
-            val buffer = source.buffer()
-
-            //获取content的压缩类型
-            val encoding = response
-                .headers["Content-Encoding"]
-            val clone = buffer.clone()
-
-            //解析response content
-            parseContent(responseBody, encoding, clone)
+            val peek = SafeBodyBuffer.peek(response, MAX_LOG_BODY_BYTES)
+            peek?.text ?: ""
         } catch (e: IOException) {
             e.printStackTrace()
             "{\"error\": \"" + e.message + "\"}"
-        }
-    }
-
-    /**
-     * 解析服务器响应的内容
-     *
-     * @param responseBody [ResponseBody]
-     * @param encoding     编码类型
-     * @param clone        克隆后的服务器响应内容
-     * @return 解析后的响应结果
-     */
-    private fun parseContent(
-        responseBody: ResponseBody?,
-        encoding: String?,
-        clone: Buffer
-    ): String? {
-        var charset = Charset.forName("UTF-8")
-        val contentType = responseBody!!.contentType()
-        if (contentType != null) {
-            charset = contentType.charset(charset)
-        }
-        return if (encoding != null && encoding.equals(
-                "gzip",
-                ignoreCase = true
-            )
-        ) { //content 使用 gzip 压缩
-            ZipHelper.decompressForGzip(clone.readByteArray(), convertCharset(charset)) //解压
-        } else if (encoding != null && encoding.equals(
-                "zlib",
-                ignoreCase = true
-            )
-        ) { //content 使用 zlib 压缩
-            ZipHelper.decompressToStringForZlib(
-                clone.readByteArray(),
-                convertCharset(charset)
-            ) //解压
-        } else { //content 没有被压缩, 或者使用其他未知压缩方式
-            clone.readString(charset!!)
         }
     }
 
@@ -229,6 +181,9 @@ class RequestInterceptor @Inject constructor() : Interceptor {
     }
 
     companion object {
+
+        /** 日志/窥视响应体的最大字节数（默认 256 KB）：避免大响应全量入内存（Moon F-C1 / Eva P0-3）。 */
+        const val MAX_LOG_BODY_BYTES: Long = 256L * 1024L
 
         /**
          * 是否可以解析

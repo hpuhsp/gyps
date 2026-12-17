@@ -1,284 +1,201 @@
 package com.swallow.fly.base.app.config
 
 import android.app.Application
-import androidx.annotation.Nullable
 import androidx.room.Room
 import com.swallow.fly.base.app.AppModule
 import com.swallow.fly.db.AppDataBase
 import com.swallow.fly.http.BaseUrl
-import com.swallow.fly.http.Preconditions
 import com.swallow.fly.http.ResponseErrorListener
+import com.swallow.fly.http.crypto.CryptoProvider
 import com.swallow.fly.http.di.ClientModule
 import com.swallow.fly.http.di.ImageLoaderInterceptor
+import com.swallow.fly.http.error.ErrorDisplayStrategy
+import com.swallow.fly.http.error.ErrorMapper
 import com.swallow.fly.http.interceptor.GlobalHttpHandler
 import com.swallow.fly.http.interceptor.RequestInterceptor
-import com.swallow.fly.http.printer.DefaultFormatPrinter
 import com.swallow.fly.http.printer.FormatPrinter
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dagger.multibindings.ElementsIntoSet
-import dagger.multibindings.IntoSet
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import java.io.File
 import javax.inject.Singleton
 
 /**
- * @Description:
+ * @Description: 兼容入口（3.0.0-alpha03 起为薄壳）。
+ *
+ * 旧实现在本对象里持有 14 个静态 `private var`，`Builder` 通过 `getInstance(builder)` 就地改写；
+ * 现全部迁移到不可变快照 [FoundationConfig]：
+ * - `getInstance(builder)` = `FoundationConfig.install(builder.build())`；
+ * - 所有 `@Provides` 只读 `FoundationConfig.current()`，本对象**不再保存任何可变状态**；
+ * - [Builder] 保留（下游 `ConfigModule.applyOptions(context, builder: GlobalConfigModule.Builder)`
+ *   签名不变），内部委托 [FoundationConfig.Builder]，并暴露新配置项（`isDebug` / `cryptoProvider` /
+ *   `errorMapper` / `errorDisplayStrategy`）。
+ *
  * @Author:   Hsp
  * @Email:    1101121039@qq.com
  * @CreateTime:     2020/9/16 15:53
- * @UpdateRemark:   更新说明：
+ * @UpdateRemark:    3.0.0-alpha03：GlobalConfigModule 静态可变状态 → FoundationConfig 不可变 Builder
  */
 @Module
-@InstallIn( SingletonComponent::class)
+@InstallIn(SingletonComponent::class)
 object GlobalConfigModule {
-    private var mApiUrl: HttpUrl? = null
-    private var mBaseUrl: BaseUrl? = null
-    private var mHandler: GlobalHttpHandler? = null
-    private var mInterceptors: List<Interceptor>? = null
-    private var mErrorListener: ResponseErrorListener? = null
-    private var mRetrofitConfiguration: ClientModule.RetrofitConfiguration? = null
-    private var mOkhttpConfiguration: ClientModule.OkhttpConfiguration? = null
-    private var mGsonConfiguration: AppModule.GsonConfiguration? = null
-    private var mPrintHttpLogLevel: RequestInterceptor.Level? = null
-    private var mFormatPrinter: FormatPrinter? = null
-    
-    // 数据缓存
-    private var mCacheFile: File? = null
-    private var dataBase: AppDataBase? = null
-    
-    /**
-     * Glide使用OkHttp方式图片加载自定义拦截器
-     */
-    private var mImageLoaderInterceptor: Interceptor? = null
-    
-    
-    /**
-     * 空实现，不做任何处理
-     */
-    private val EMPTY: ResponseErrorListener = object :
-        ResponseErrorListener {
-        override fun handleResponseError(
-            t: Throwable?
-        ): Throwable? {
-            
-            return RuntimeException()
-        }
+
+    /** 默认错误监听器：只保留原始异常（不做任何 UI 副作用）。 */
+    private val IDENTITY_ERROR_LISTENER: ResponseErrorListener = object : ResponseErrorListener {
+        override fun handleResponseError(t: Throwable?): Throwable? = t
     }
-    
-    fun builder(): Builder {
-        return Builder()
-    }
-    
+
+    fun builder(): Builder = Builder()
+
+    /**
+     * 兼容旧调用：冻结 Builder 并原子安装到 [FoundationConfig]。
+     */
     fun getInstance(builder: Builder): GlobalConfigModule {
-        mApiUrl = builder.apiUrl
-        mBaseUrl = builder.baseUrl
-        mHandler = builder.handler
-        mInterceptors = builder.interceptors
-        mErrorListener = builder.responseErrorListener
-        mCacheFile = builder.cacheFile
-        mRetrofitConfiguration = builder.retrofitConfiguration
-        mOkhttpConfiguration = builder.okhttpConfiguration
-        mGsonConfiguration = builder.gsonConfiguration
-        mPrintHttpLogLevel = builder.printHttpLogLevel
-        mFormatPrinter = builder.formatPrinter
-        dataBase = builder.dataBase
-        mImageLoaderInterceptor = builder.imageLoaderInterceptor
+        FoundationConfig.install(builder.buildConfig())
         return this
     }
-    
-    class Builder {
-        internal var apiUrl: HttpUrl? = null
-        internal var baseUrl: BaseUrl? = null
-        internal var handler: GlobalHttpHandler? = null
-        internal var interceptors = ArrayList<Interceptor>()
-        internal var responseErrorListener: ResponseErrorListener? = null
-        internal var retrofitConfiguration: ClientModule.RetrofitConfiguration? = null
-        internal var okhttpConfiguration: ClientModule.OkhttpConfiguration? = null
-        internal var gsonConfiguration: AppModule.GsonConfiguration? = null
-        internal var printHttpLogLevel: RequestInterceptor.Level? = null
-        internal var formatPrinter: FormatPrinter? = null
-        internal var cacheFile: File? = null
-        internal var dataBase: AppDataBase? = null
-        internal var imageLoaderInterceptor: Interceptor? = null
-        
-        fun baseurl(baseUrl: String?): Builder {
-            if (baseUrl.isNullOrEmpty()) {
-                throw NullPointerException("BaseUrl can not be empty")
-            }
-            apiUrl = baseUrl.toHttpUrlOrNull()
-            return this
+
+    /**
+     * 旧版 Builder（保留全部 fluent 方法以避免破坏下游源码/字节码）。
+     * 内部委托 [FoundationConfig.Builder]，不再直接写任何静态字段。
+     */
+    class Builder internal constructor() {
+
+        private val delegate = FoundationConfig.Builder()
+
+        fun baseurl(baseUrl: String?): Builder = apply { delegate.baseurl(baseUrl) }
+
+        fun baseurl(baseUrl: BaseUrl?): Builder = apply { delegate.baseurl(baseUrl) }
+
+        fun globalHttpHandler(handler: GlobalHttpHandler?): Builder = apply {
+            delegate.globalHttpHandler(handler)
         }
-        
-        fun baseurl(baseUrl: BaseUrl?): Builder {
-            this.baseUrl = Preconditions.checkNotNull(
-                baseUrl,
-                BaseUrl::class.java.canonicalName + "can not be null."
-            )
-            return this
+
+        fun addInterceptor(interceptor: Interceptor): Builder = apply {
+            delegate.addInterceptor(interceptor)
         }
-        
-        fun globalHttpHandler(handler: GlobalHttpHandler?): Builder { //用来处理http响应结果
-            this.handler = handler
-            return this
+
+        fun responseErrorListener(listener: ResponseErrorListener?): Builder = apply {
+            delegate.responseErrorListener(listener)
         }
-        
-        fun addInterceptor(interceptor: Interceptor): Builder { //动态添加任意个interceptor
-            interceptors.clear()
-            interceptors.add(interceptor)
-            return this
-        }
-        
-        fun responseErrorListener(listener: ResponseErrorListener?): Builder { //处理onError逻辑
-            responseErrorListener = listener
-            return this
-        }
-        
-        fun cacheFile(cacheFile: File?): Builder {
-            this.cacheFile = cacheFile
-            return this
-        }
-        
-        fun cacheDB(dataBase: AppDataBase): Builder {
-            this.dataBase = dataBase
-            return this
-        }
-        
-        fun retrofitConfiguration(retrofitConfiguration: ClientModule.RetrofitConfiguration): Builder {
-            this.retrofitConfiguration = retrofitConfiguration
-            return this
-        }
-        
-        fun okhttpConfiguration(okhttpConfiguration: ClientModule.OkhttpConfiguration): Builder {
-            this.okhttpConfiguration = okhttpConfiguration
-            return this
-        }
-        
-        fun gsonConfiguration(gsonConfiguration: AppModule.GsonConfiguration?): Builder {
-            this.gsonConfiguration = gsonConfiguration
-            return this
-        }
-        
-        fun printHttpLogLevel(printHttpLogLevel: RequestInterceptor.Level?): Builder { //是否让框架打印 Http 的请求和响应信息
-            this.printHttpLogLevel = Preconditions.checkNotNull(
-                printHttpLogLevel,
-                "The printHttpLogLevel can not be null, use RequestInterceptor.Level.NONE instead."
-            )
-            return this
-        }
-        
-        fun formatPrinter(formatPrinter: FormatPrinter?): Builder {
-            this.formatPrinter = Preconditions.checkNotNull(
-                formatPrinter,
-                FormatPrinter::class.java.canonicalName + "can not be null."
-            )
-            return this
-        }
-        
-        fun imageLoaderInterceptor(interceptor: Interceptor): Builder {
-            this.imageLoaderInterceptor = interceptor
-            return this
-        }
+
+        fun cacheFile(cacheFile: File?): Builder = apply { delegate.cacheFile(cacheFile) }
+
+        fun cacheDB(dataBase: AppDataBase): Builder = apply { delegate.cacheDB(dataBase) }
+
+        fun retrofitConfiguration(configuration: ClientModule.RetrofitConfiguration): Builder =
+            apply { delegate.retrofitConfiguration(configuration) }
+
+        fun okhttpConfiguration(configuration: ClientModule.OkhttpConfiguration): Builder =
+            apply { delegate.okhttpConfiguration(configuration) }
+
+        fun gsonConfiguration(configuration: AppModule.GsonConfiguration?): Builder =
+            apply { delegate.gsonConfiguration(configuration) }
+
+        fun printHttpLogLevel(level: RequestInterceptor.Level?): Builder =
+            apply { delegate.printHttpLogLevel(level) }
+
+        fun formatPrinter(printer: FormatPrinter?): Builder =
+            apply { delegate.formatPrinter(printer) }
+
+        fun imageLoaderInterceptor(interceptor: Interceptor): Builder =
+            apply { delegate.imageLoaderInterceptor(interceptor) }
+
+        /** 新增（3.0.0-alpha03）：控制 TheRouter.isDebug 等调试开关（默认 false）。 */
+        fun isDebug(value: Boolean): Builder = apply { delegate.isDebug(value) }
+
+        /** 新增（3.0.0-alpha03）：注入业务加解密策略（库不内置密钥）。 */
+        fun cryptoProvider(provider: CryptoProvider): Builder = apply { delegate.cryptoProvider(provider) }
+
+        /** 新增（3.0.0-alpha03）：异常 → 结构化错误映射策略。 */
+        fun errorMapper(mapper: ErrorMapper): Builder = apply { delegate.errorMapper(mapper) }
+
+        /** 新增（3.0.0-alpha03）：错误展示策略（默认 NoOp；宿主可传 ToastErrorDisplayStrategy）。 */
+        fun errorDisplayStrategy(strategy: ErrorDisplayStrategy): Builder =
+            apply { delegate.errorDisplayStrategy(strategy) }
+
+        internal fun buildConfig(): FoundationConfig = delegate.build()
     }
-    
+
     /**
      * ==================================Dagger Hilt实例===============================================
      */
     @Singleton
     @Provides
-    @Nullable
-    fun provideInterceptors(): List<Interceptor>? {
-        return mInterceptors
-    }
-    
+    fun provideFoundationConfig(): FoundationConfig = FoundationConfig.current()
+
+    @Singleton
+    @Provides
+    fun provideInterceptors(): List<@JvmSuppressWildcards Interceptor> = FoundationConfig.current().interceptors
+
     /**
-     * 提供 BaseUrl,默认使用 <"https://api.github.com/">
-     *
-     * @return
+     * 提供 BaseUrl。3.0.0-alpha03 起**不再回落第三方默认地址**：
+     * 未配置或不可解析时抛出明确异常（fail-fast）。
      */
     @Singleton
     @Provides
-    fun provideBaseUrl(): HttpUrl {
-        if (mBaseUrl != null) {
-            val httpUrl = mBaseUrl!!.url()
-            if (httpUrl != null) {
-                return httpUrl
-            }
-        }
-        return if (mApiUrl == null) "https://api.github.com/".toHttpUrlOrNull()!! else mApiUrl!!
-    }
-    
-    /**
-     * 提供处理 Http 请求和响应结果的处理类
-     *
-     * @return
-     */
+    fun provideBaseUrl(): HttpUrl = FoundationConfig.current().resolveHttpUrl()
+
     @Singleton
     @Provides
-    fun provideGlobalHttpHandler(): GlobalHttpHandler? {
-        return mHandler
-    }
-    
-    /**
-     * 提供处理 RxJava 错误的管理器的回调
-     *
-     * @return
-     */
+    fun provideGlobalHttpHandler(): GlobalHttpHandler? = FoundationConfig.current().handler
+
     @Singleton
     @Provides
-    fun provideResponseErrorListener(): ResponseErrorListener {
-        return mErrorListener
-            ?: EMPTY
-    }
-    
+    fun provideResponseErrorListener(): ResponseErrorListener =
+        FoundationConfig.current().errorListener ?: IDENTITY_ERROR_LISTENER
+
     @Singleton
     @Provides
-    fun provideRetrofitConfiguration(): ClientModule.RetrofitConfiguration? {
-        return mRetrofitConfiguration
-    }
-    
+    fun provideErrorMapper(): ErrorMapper = FoundationConfig.current().errorMapper
+
     @Singleton
     @Provides
-    fun provideOkhttpConfiguration(): ClientModule.OkhttpConfiguration? {
-        return mOkhttpConfiguration
-    }
-    
+    fun provideErrorDisplayStrategy(): ErrorDisplayStrategy =
+        FoundationConfig.current().errorDisplayStrategy
+
     @Singleton
     @Provides
-    fun provideGsonConfiguration(): AppModule.GsonConfiguration? {
-        return mGsonConfiguration
-    }
-    
+    fun provideCryptoProvider(): CryptoProvider = FoundationConfig.current().cryptoProvider
+
     @Singleton
     @Provides
-    fun providePrintHttpLogLevel(): RequestInterceptor.Level {
-        return if (mPrintHttpLogLevel == null) RequestInterceptor.Level.ALL else mPrintHttpLogLevel!!
-    }
-    
+    fun provideRetrofitConfiguration(): ClientModule.RetrofitConfiguration? =
+        FoundationConfig.current().retrofitConfiguration
+
     @Singleton
     @Provides
-    fun provideFormatPrinter(): FormatPrinter? {
-        return if (mFormatPrinter == null) DefaultFormatPrinter() else mFormatPrinter
-    }
-    
+    fun provideOkhttpConfiguration(): ClientModule.OkhttpConfiguration? =
+        FoundationConfig.current().okhttpConfiguration
+
     @Singleton
     @Provides
-    fun provideRoomDatabase(application: Application): AppDataBase {
-        return if (null == dataBase) getAppCacheDB(application) else dataBase!!
-    }
-    
+    fun provideGsonConfiguration(): AppModule.GsonConfiguration? =
+        FoundationConfig.current().gsonConfiguration
+
+    @Singleton
+    @Provides
+    fun providePrintHttpLogLevel(): RequestInterceptor.Level =
+        FoundationConfig.current().printHttpLogLevel
+
+    @Singleton
+    @Provides
+    fun provideFormatPrinter(): FormatPrinter = FoundationConfig.current().formatPrinter
+
+    @Singleton
+    @Provides
+    fun provideRoomDatabase(application: Application): AppDataBase =
+        FoundationConfig.current().dataBase ?: getAppCacheDB(application)
+
     @ImageLoaderInterceptor
     @Singleton
     @Provides
-    fun provideImageLoaderInterceptor(): Interceptor? {
-        return mImageLoaderInterceptor
-    }
-    
-    
+    fun provideImageLoaderInterceptor(): Interceptor? =
+        FoundationConfig.current().imageLoaderInterceptor
+
     /**
      * 本地缓存数据库默认配置
      */
