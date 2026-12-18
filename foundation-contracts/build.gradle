@@ -8,6 +8,11 @@ plugins {
 group = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
 version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha04')
 
+// 本地联调阶段（publishToMavenLocal）不执行签名：不读取、不依赖任何签名材料（与 swallow 一致）
+tasks.withType(org.gradle.plugins.signing.Sign).configureEach {
+    enabled = !gradle.startParameter.taskNames.any { it.toLowerCase().contains('publishtomavenlocal') }
+}
+
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
