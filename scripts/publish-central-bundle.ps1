@@ -33,9 +33,9 @@ $bundle = if ($BundlePath) { $BundlePath } else { Join-Path $bundleDir "central-
 
 Write-Host "==> 版本: $Version"
 
-# 1) 先产出 staging 产物（不签名也要有 aar/pom/module；签名需自行配置 signing.gnupg.keyName）
-Write-Host "==> 生成 staging 产物（:swallow + :foundation-bom）"
-& .\gradlew.bat :swallow:publishAllPublicationsToLocalStagingRepository :foundation-bom:publishAllPublicationsToLocalStagingRepository --console=plain
+# 1) 先产出 staging 产物（不签名也要有 aar/jar/pom/module；签名需自行配置 signing.gnupg.keyName）
+Write-Host "==> 生成 staging 产物（:swallow + :foundation-bom + :foundation-contracts + :foundation-legacy-compat）"
+& .\gradlew.bat :swallow:publishAllPublicationsToLocalStagingRepository :foundation-bom:publishAllPublicationsToLocalStagingRepository :foundation-contracts:publishAllPublicationsToLocalStagingRepository :foundation-legacy-compat:publishAllPublicationsToLocalStagingRepository --console=plain
 if ($LASTEXITCODE -ne 0) { throw "staging 发布失败，退出码 $LASTEXITCODE" }
 
 # 2) 打包 bundle
@@ -53,15 +53,33 @@ $zip = [System.IO.Compression.ZipFile]::OpenRead($bundle)
 try {
     $names = $zip.Entries | ForEach-Object { $_.FullName }
     $poms = $names | Where-Object { $_ -like "*.pom" }
+    $jars = $names | Where-Object { $_ -like "*.jar" -and $_ -notlike "*-sources.jar" -and $_ -notlike "*-javadoc.jar" }
     $aars = $names | Where-Object { $_ -like "*.aar" }
     $ascs = $names | Where-Object { $_ -like "*.asc" }
     $sources = $names | Where-Object { $_ -like "*-sources.jar" }
     $javadocs = $names | Where-Object { $_ -like "*-javadoc.jar" }
-    Write-Host ("     pom={0} aar={1} sources={2} javadoc={3} asc={4}" -f $poms.Count, $aars.Count, $sources.Count, $javadocs.Count, $ascs.Count)
-    if ($poms.Count -lt 2) { throw "bundle 至少应含 dream-whale 与 foundation-bom 两个 pom" }
-    if ($aars.Count -lt 1) { throw "缺少 dream-whale 的 aar" }
-    if ($sources.Count -lt 1) { throw "缺少 -sources.jar（Central 必需）" }
-    if ($javadocs.Count -lt 1) { throw "缺少 -javadoc.jar（Central 必需）" }
+    Write-Host (("     pom={0} jar={1} aar={2} sources={3} javadoc={4} asc={5}" -f $poms.Count, $jars.Count, $aars.Count, $sources.Count, $javadocs.Count, $ascs.Count))
+    if ($poms.Count -lt 4) { throw "bundle 至少应含 dream-whale / foundation-bom / foundation-contracts / foundation-legacy-compat 四个 pom" }
+    if ($jars.Count -lt 1) { throw "缺少 foundation-contracts 的 jar" }
+    if ($aars.Count -lt 2) { throw "缺少 dream-whale 或 foundation-legacy-compat 的 aar" }
+    if ($sources.Count -lt 3) { throw "缺少 -sources.jar（Central 必需，dream-whale / foundation-contracts / foundation-legacy-compat 各一）" }
+    if ($javadocs.Count -lt 3) { throw "缺少 -javadoc.jar（Central 必需，dream-whale / foundation-contracts / foundation-legacy-compat 各一）" }
+    foreach ($coord in @(
+        "io/github/hpuhsp/dream-whale/$Version/dream-whale-$Version",
+        "io/github/hpuhsp/foundation-bom/$Version/foundation-bom-$Version",
+        "io/github/hpuhsp/foundation-contracts/$Version/foundation-contracts-$Version",
+        "io/github/hpuhsp/foundation-legacy-compat/$Version/foundation-legacy-compat-$Version"
+    )) {
+        if (-not ($names -contains "$coord.pom")) { throw "bundle 缺少 $coord.pom" }
+    }
+    foreach ($coord in @(
+        "io/github/hpuhsp/dream-whale/$Version/dream-whale-$Version",
+        "io/github/hpuhsp/foundation-contracts/$Version/foundation-contracts-$Version",
+        "io/github/hpuhsp/foundation-legacy-compat/$Version/foundation-legacy-compat-$Version"
+    )) {
+        if (-not ($names -contains "$coord-sources.jar")) { throw "bundle 缺少 $coord-sources.jar" }
+        if (-not ($names -contains "$coord-javadoc.jar")) { throw "bundle 缺少 $coord-javadoc.jar" }
+    }
     if ($ascs.Count -eq 0) {
         Write-Warning "未发现 .asc 签名：本地未配置 signing.gnupg.keyName / signingInMemoryKey，Central 会拒绝该 bundle"
     } else {

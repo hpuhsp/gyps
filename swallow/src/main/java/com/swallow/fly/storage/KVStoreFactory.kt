@@ -2,11 +2,13 @@ package com.swallow.fly.storage
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.swallow.fly.base.app.config.FoundationConfig
 import com.tencent.mmkv.MMKV
 
 /**
  * @Description: KV 工厂（Facade）：调用方只关心「给我一个 spName 对应的 SharedPreferences」，
- *               内部按 [FoundationConfig.kvBackend] 决定返回 MMKV 适配器还是旧 SP。
+ *               内部按 [com.swallow.fly.base.app.config.FoundationConfig.kvBackend]（3.0.0-alpha04 起唯一真源，
+ *               旧 `storage.FoundationConfig` 已 @Deprecated 并委托到此）决定返回 MMKV 适配器还是旧 SP。
  *
  *               MMKV 初始化在此做幂等保护：即使宿主 Application 没有继承 gyps 的 BaseApplication，
  *               首次拿 KV 时也会自动初始化，避免 `Hilt_MyApplication.hiltInternalInject()` 早于

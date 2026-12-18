@@ -16,23 +16,25 @@ plugins {
 }
 
 //=============================Maven Central Bundle（Phase 3.6）=================================>
-// 把本地 staging-repo 里的 dream-whale 与 foundation-bom 打包成 Central Portal 需要的 ZIP。
-// 只打包、不上传；上传由 scripts/publish-central-bundle.ps1 负责（默认干跑）。
+// 把本地 staging-repo 里的四件套（dream-whale + foundation-bom + foundation-contracts + foundation-legacy-compat）
+// 打包成 Central Portal 需要的 ZIP。只打包、不上传；上传由 scripts/publish-central-bundle.ps1 负责（默认干跑）。
 tasks.register('packageCentralBundle', Zip) {
     group = 'publishing'
-    description = '打包 io/github/hpuhsp/{dream-whale,foundation-bom} 的 staging 产物为 Central Portal bundle（不上传）'
+    description = '打包 io/github/hpuhsp/{dream-whale,foundation-bom,foundation-contracts,foundation-legacy-compat} 的 staging 产物为 Central Portal bundle（不上传）'
 
-    def version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha03')
+    def version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha04')
     def stagingDir = layout.buildDirectory.dir('staging-repo')
 
     from(stagingDir) {
         include "io/github/hpuhsp/dream-whale/${version}/**"
         include "io/github/hpuhsp/foundation-bom/${version}/**"
+        include "io/github/hpuhsp/foundation-contracts/${version}/**"
+        include "io/github/hpuhsp/foundation-legacy-compat/${version}/**"
         // Central Portal 需要 .md5 与 .sha1 校验文件；排除 sha256/sha512 即可
         exclude '**/*.sha256', '**/*.sha512'
     }
-    // 必须等两个子模块的本地 staging 发布任务完成后再打包：
-    // 同一次 gradle 调用里若不声明依赖，zip 可能早于 aar 写出，产出只含 foundation-bom 的残缺 bundle。
+    // 必须等各子模块的本地 staging 发布任务完成后再打包；
+    // 同一次 gradle 调用里若不声明依赖，zip 可能早于 aar/jar 写出，产出残缺 bundle。
     dependsOn {
         subprojects.collectMany { sp ->
             sp.tasks.matching { t ->

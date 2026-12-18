@@ -68,10 +68,16 @@ class Wave1ArchitectureContractTest {
     }
 
     @Test
-    fun `swallow 依赖 api 收敛为必要集合 其余走 implementation`() {
+    fun `swallow 依赖 api 深度收敛至核心 15 项 其余走 implementation 或 legacy-compat`() {
         val gradle = File("build.gradle").readText()
-        val apiLines = gradle.lines().filter { it.trimStart().startsWith("api ") || it.trimStart().startsWith("api(") }
-        assertTrue("api 数量应从重构前的 38 处收敛（含 fileTree），实际=${apiLines.size}", apiLines.size <= 32)
+        val apiLines = gradle.lines().filter {
+            val t = it.trimStart()
+            t.startsWith("api ") || t.startsWith("api(")
+        }
+        assertTrue(
+            "3.0.0-alpha04 要求 swallow api 行 ≤ 15（含契约与 legacy-compat 两个 project api），实际=${apiLines.size}",
+            apiLines.size <= 15
+        )
 
         val shouldBeImplementation = listOf(
             "libs.androidx.paging.runtime.ktx",
@@ -81,7 +87,8 @@ class Wave1ArchitectureContractTest {
             "libs.androidx.legacy.support.v4",
             "libs.androidx.hilt.navigation.fragment",
             "libs.immersionbar",
-            "libs.glide.okhttp3.integration"
+            "libs.glide.okhttp3.integration",
+            "libs.androidx.startup.runtime"
         )
         shouldBeImplementation.forEach { dep ->
             assertTrue("$dep 必须是 implementation", gradle.contains("implementation $dep"))
@@ -93,18 +100,42 @@ class Wave1ArchitectureContractTest {
                 }
             )
         }
-        // 下游兼容必需的 api 仍在
+
+        // 契约与兼容桥必须由 swallow 重导出（下游 import 一行不改）
+        assertTrue(gradle.contains("api project(':foundation-contracts')"))
+        assertTrue(gradle.contains("api project(':foundation-legacy-compat')"))
+
+        // 核心 UI/生命周期契约仍在 api
         listOf(
             "api libs.material",
             "api libs.androidx.fragment.ktx",
-            "api libs.kotlinx.coroutines.core",
-            "api libs.eventbus",
-            "api libs.room.runtime",
-            "api libs.retrofit.core",
-            "api libs.therouter.router",
-            "api libs.utilcodex"
+            "api libs.androidx.appcompat",
+            "api libs.hilt.android",
+            "api libs.lifecycle.runtime.ktx"
         ).forEach { required ->
-            assertTrue("兼容必需项缺失: $required", gradle.contains(required) || gradle.contains(required.replace("api libs.utilcodex", "api(libs.utilcodex)")))
+            assertTrue("核心 api 缺失: $required", gradle.contains(required))
+        }
+
+        // 老旧过渡依赖必须迁移到 legacy-compat 的 api
+        val legacy = File("../foundation-legacy-compat/build.gradle").readText()
+        listOf(
+            "libs.eventbus",
+            "libs.easypermissions",
+            "libs.utilcodex",
+            "libs.mmkv.static",
+            "libs.room.runtime",
+            "libs.glide.core",
+            "libs.retrofit.core",
+            "libs.therouter.router"
+        ).forEach { legacyDep ->
+            assertTrue("legacy-compat 必须承接 $legacyDep", legacy.contains("api $legacyDep"))
+            assertTrue(
+                "$legacyDep 不得再留在 swallow 的 api",
+                gradle.lines().none { line ->
+                    val t = line.trimStart()
+                    (t.startsWith("api $legacyDep")) || (t.startsWith("api($legacyDep"))
+                }
+            )
         }
     }
 }

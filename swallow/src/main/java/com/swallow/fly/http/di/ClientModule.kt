@@ -7,6 +7,7 @@ import androidx.annotation.Nullable
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.swallow.fly.base.app.AppModule
+import com.swallow.fly.base.app.config.FoundationConfig
 import com.swallow.fly.http.CoroutineCallAdapterFactory
 import com.swallow.fly.http.TimeoutCallAdapterFactory
 import com.swallow.fly.http.interceptor.GlobalHttpHandler
@@ -36,8 +37,12 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object ClientModule {
-    private val TIME_OUT = 10L
-    
+    const val DEFAULT_CONNECT_TIMEOUT_MS: Long = 10_000L
+    const val DEFAULT_READ_TIMEOUT_MS: Long = 10_000L
+    const val DEFAULT_WRITE_TIMEOUT_MS: Long = 10_000L
+    const val DEFAULT_CALL_TIMEOUT_MS: Long = 30_000L
+
+    @Suppress("DEPRECATION")
     @Singleton
     @Provides
     fun provideRetrofit(
@@ -53,6 +58,7 @@ object ClientModule {
             .client(client)
         configuration?.configRetrofit(application, builder)
         builder
+            // 3.0.0-alpha04：Retrofit 3 已原生支持 suspend；该自定义 Deferred 适配器仅为 alpha02 兼容保留并 @Deprecated
             .addCallAdapterFactory(CoroutineCallAdapterFactory())
             .addCallAdapterFactory(TimeoutCallAdapterFactory.create())
             .addConverterFactory(GsonConverterFactory.create(goon))
@@ -70,9 +76,13 @@ object ClientModule {
         interceptors: List<@JvmSuppressWildcards Interceptor>,
         @Nullable handler: GlobalHttpHandler?
     ): OkHttpClient {
+        // 3.0.0-alpha04：connect/read/write/call 四类超时统一从 FoundationConfig 读取（缺省仍为 10/10/10/30s）
+        val cfg = FoundationConfig.currentOrNull()
         builder
-            .connectTimeout(TIME_OUT, TimeUnit.SECONDS)
-            .readTimeout(TIME_OUT, TimeUnit.SECONDS)
+            .connectTimeout(cfg?.connectTimeoutMs ?: DEFAULT_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .readTimeout(cfg?.readTimeoutMs ?: DEFAULT_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .writeTimeout(cfg?.writeTimeoutMs ?: DEFAULT_WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .callTimeout(cfg?.callTimeoutMs ?: DEFAULT_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         RetrofitUrlManager.getInstance().with(builder)
         if (handler != null)
             builder.addInterceptor(object : Interceptor {

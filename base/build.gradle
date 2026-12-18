@@ -18,7 +18,9 @@ android {
             minifyEnabled false
         }
         release {
-            minifyEnabled true
+            // 3.0.0-alpha04：库模块不能自行 R8 shrink 公共 API（否则下游编译/打包报 Missing class，如 ActionBarExtKt）；
+            // 库的消费者规则由 consumer-rules.pro 提供，由最终 App 的 R8 统一 shrink。
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

@@ -2,8 +2,14 @@
   "schemaVersion": 1,
   "repo": "gyps",
   "artifact": "io.github.hpuhsp:dream-whale",
-  "version": "2.0.0-rc.1",
-  "branch": "feat/sop-phase3-foundation",
+  "artifacts": [
+    "io.github.hpuhsp:dream-whale",
+    "io.github.hpuhsp:foundation-contracts",
+    "io.github.hpuhsp:foundation-legacy-compat",
+    "io.github.hpuhsp:foundation-bom"
+  ],
+  "version": "3.0.0-alpha04",
+  "branch": "feat/wave4-9plus-3.0.0-alpha04",
   "toolchain": {
     "gradle": "9.6.0",
     "agp": "9.5.3",
@@ -67,6 +73,23 @@
       "published": false
     },
     {
+      "path": "foundation-contracts",
+      "type": "java-library",
+      "artifact": "io.github.hpuhsp:foundation-contracts",
+      "purpose": "纯 Kotlin/JVM 契约层（HttpResult/HttpError/RetryPolicy/CryptoProvider/KVStore/StorageNamespace/PagingUiState），零 Android 依赖，KMM & 插件化前置",
+      "build": "./gradlew :foundation-contracts:test",
+      "published": true
+    },
+    {
+      "path": "foundation-legacy-compat",
+      "namespace": "com.swallow.fly.legacy.compat",
+      "type": "library",
+      "artifact": "io.github.hpuhsp:foundation-legacy-compat",
+      "purpose": "兼容桥：承接从 swallow api 收窄出来的过渡依赖（eventbus/easypermissions/utilcodex/room/glide/retrofit/mmkv 等），保证下游零割裂升级",
+      "build": "./gradlew :foundation-legacy-compat:assembleRelease",
+      "published": true
+    },
+    {
       "path": "foundation-bom",
       "type": "java-platform",
       "artifact": "io.github.hpuhsp:foundation-bom",
@@ -98,7 +121,7 @@
       "config"
     ],
     "deviceIdentity": "dev_id.xml（保持独立 XML，不进 KV 后端）",
-    "backendSwitch": "FoundationConfig.kvBackend = MMKV_DUAL_WRITE（默认）| LEGACY_SP_ONLY（回滚）",
+    "backendSwitch": "com.swallow.fly.base.app.config.FoundationConfig.kvBackend = MMKV_DUAL_WRITE（默认）| LEGACY_SP_ONLY（回滚）；旧 com.swallow.fly.storage.FoundationConfig 已 @Deprecated 并委托",
     "migrationFlag": "__mmkv_migrated_v1__"
   },
   "room": {

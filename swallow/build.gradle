@@ -56,15 +56,18 @@ ksp {
 }
 
 dependencies {
-    api fileTree(dir: "libs", include: ["*.jar"])
     // Test
     testImplementation libs.junit
     testImplementation libs.org.json
     testImplementation libs.androidx.arch.core.testing      // InstantTaskExecutorRule（LiveData 单测）
     testImplementation libs.kotlinx.coroutines.test          // runTest（StateFlow / Channel 单测）
+    testImplementation libs.room.testing
     androidTestImplementation libs.androidx.test.ext.junit
     androidTestImplementation libs.androidx.test.espresso.core
-    //===============================AndroidX基础库================================================//
+    //=============================== 3.0.0-alpha04 契约 + 兼容桥（api，重导出保持原包名） ==============//
+    api project(':foundation-contracts')
+    api project(':foundation-legacy-compat')
+    //===============================AndroidX 基础库（api 收窄至核心 13 项 + 2 项目 = 15）================//
     api libs.material
     api libs.androidx.core.ktx
     api libs.androidx.appcompat
@@ -72,76 +75,28 @@ dependencies {
     api libs.androidx.constraintlayout
     api libs.androidx.vectordrawable
     api libs.androidx.swiperefreshlayout
-
     api libs.androidx.fragment.ktx
     api libs.androidx.activity.ktx   // ModernActivity 的 by viewModels()
+    api libs.hilt.android
+    api libs.lifecycle.livedata.ktx
+    api libs.lifecycle.viewmodel.ktx
+    api libs.lifecycle.runtime.ktx
 
-    // 3.0.0-alpha03：仅库内部使用，不暴露给下游编译 classpath（api → implementation 收敛）
+    //=============================== 仅库内实现使用（implementation） =================================//
+    implementation libs.androidx.annotation
     implementation libs.androidx.hilt.navigation.fragment
     implementation libs.androidx.legacy.support.v4
-    //====================================JetPack=================================================//
-    // Hilt
-    api libs.hilt.android
-    ksp libs.hilt.compiler
-
-    // Lifecycle
-        // LiveData
-    api libs.lifecycle.livedata.ktx
-    // ViewModel
-    api libs.lifecycle.viewmodel.ktx
-    // Lifecycles only (without ViewModel or LiveData)
-    api libs.lifecycle.runtime.ktx
-    api libs.lifecycle.common.java8
-    // Saved state module for ViewModel
-    api libs.lifecycle.viewmodel.savedstate
-
-    // Paging（内部 PagingRequestHelper 使用，不对外暴露）
     implementation libs.androidx.paging.runtime.ktx
-    // Navigation（库内无公共签名引用）
     implementation libs.navigation.fragment.ktx
     implementation libs.navigation.ui.ktx
-
-    // ViewPager2（库内无公共签名引用）
     implementation libs.androidx.viewpager2
-    // 协程
-    api libs.kotlinx.coroutines.android
-    api libs.kotlinx.coroutines.core
-    //================================ 事件总线 ===================================================//
-    api libs.eventbus
-    //================================= Room数据库 ================================================//
-        api libs.room.runtime
-        api libs.room.ktx
-    ksp libs.room.compiler
-    // 添加数据库测试支持
-    testImplementation libs.room.testing
-    //================================= Glide图片加载 =============================================//
-        api libs.glide.core
+    implementation libs.kotlinx.coroutines.android
+    implementation libs.androidx.startup.runtime
     implementation libs.glide.okhttp3.integration
-    //================================= Retrofit网络框架 ==========================================//
-        api libs.retrofit.core
-    api libs.retrofit.converter.gson
-    // okHttp
-//    api 'com.squareup.okhttp3:okhttp:4.3.0'
-//    api 'com.squareup.okhttp3:okhttp:4.3.0'
-    // 动态切换域名支持
-    api libs.retrofit.url.manager
-    // multi-dex（BaseApplication 继承 MultiDexApplication，公共父类必须暴露）
-    api libs.androidx.multidex
-    //================================= ARouter =============================================//
-    api libs.therouter.router
-    //================================= 工具类库 =============================================//
-    // Timber
-    api libs.timber
-    // immersionbar support android 15、16（库内未使用，保留实现依赖不暴露）
     implementation libs.immersionbar
-    //权限（alpha02 下游 comp 直接 import 87 处，暂保留 api；待 Wave4 下游自行声明后收窄）
-    api libs.easypermissions
-    // 工具类库
-    api(libs.utilcodex) {
-        exclude group: "org.jetbrains.kotlin", module: "kotlin-android-extensions-runtime"
-    }
-    // MMKV（alpha02 下游 flysdk:base 直接 import MMKV，暂保留 api；待 Wave4 收窄）
-    api libs.mmkv.static
+    //====================================JetPack 处理器 ============================================//
+    ksp libs.hilt.compiler
+    ksp libs.room.compiler
 }
 
 //publishing {

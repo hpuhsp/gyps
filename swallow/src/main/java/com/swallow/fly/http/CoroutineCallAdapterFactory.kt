@@ -8,12 +8,16 @@ import java.lang.reflect.ParameterizedType
 import java.lang.reflect.Type
 
 /**
- * @Description:
+ * @Description: Deferred<T> 适配器（历史兼容）。
  * @Author:   Hsp
  * @Email:    1101121039@qq.com
  * @CreateTime:     2020/9/14 14:43
- * @UpdateRemark:   更新说明：
+ * @UpdateRemark:   3.0.0-alpha04：标记 @Deprecated（Retrofit 3 原生支持 suspend，业务 0 处 Deferred 使用）；
+ *                  为 alpha02 下游零割裂暂时保留注册，计划 4.0 移除。新代码请统一使用 `suspend fun`。
  */
+@Deprecated(
+    "3.0.0-alpha04：Retrofit 3 原生支持 suspend，Deferred 适配器仅为兼容保留，计划 4.0 移除；新接口请用 suspend fun"
+)
 class CoroutineCallAdapterFactory private constructor() : CallAdapter.Factory() {
     companion object {
         @JvmStatic

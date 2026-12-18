@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
@@ -10,9 +11,24 @@
 
     <application>
 
-        <meta-data
-            android:name="com.swallow.fly.base.app.config.GlobalConfiguration"
-            android:value="ConfigModule" />
+        <!--
+          3.0.0-alpha04：已删除自动注册的库默认 ConfigModule（第三方默认地址兜底）。
+          声明式配置入口（可选）：
+          - App Startup：在宿主 manifest 覆盖 meta-data
+            `com.swallow.fly.FOUNDATION_BASE_URL`（必填）与 `com.swallow.fly.FOUNDATION_IS_DEBUG`（可选）；
+          - Hilt：在宿主提供 `FoundationConfigContributor` 多绑定后调用
+            `FoundationConfigBootstrap.installFromHilt(application)`；
+          - 兼容路径：ManifestParser + ConfigModule 仍保留，宿主需自行声明 meta-data。
+        -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="com.swallow.fly.base.app.config.FoundationAppStartupInitializer"
+                android:value="androidx.startup" />
+        </provider>
     </application>
 
 </manifest>

@@ -7,25 +7,28 @@ import com.swallow.fly.base.app.AppModule
 import com.swallow.fly.base.app.ConfigModule
 import com.swallow.fly.http.ResponseErrorListenerImpl
 import com.swallow.fly.http.di.ClientModule
-import com.swallow.fly.http.interceptor.RequestInterceptor
 import okhttp3.OkHttpClient
 
 /**
- * @Description: 全局基本配置
- * @Author:   Hsp
- * @Email:    1101121039@qq.com
- * @CreateTime:     2020/9/16 16:31
- * @UpdateRemark:   更新说明：
+ * 库内默认全局配置（**仅兼容示例**，3.0.0-alpha04 起不再随 `swallow` AAR manifest 自动注册）。
+ *
+ * 背景：旧版 `swallow/AndroidManifest.xml` 自动把本类注册为 `ConfigModule`，且这里硬编码
+ * 第三方公共 API 地址作为兜底（评审 P1 遗留：库不应绑定第三方默认地址）。
+ * 3.0.0-alpha04：
+ * - 自动注册已从库 manifest 删除；
+ * - 第三方默认地址兜底已删除；宿主必须显式配置 BaseUrl
+ *   （`ConfigModule` 的 `applyOptions` 里 `builder.baseurl(...)`，或声明式 Hilt / App Startup 入口）；
+ * - 本类保留以兼容仍显式引用它的宿主源码，但已 @Deprecated。
  */
+@Deprecated(
+    "3.0.0-alpha04：库不再自动注册默认 ConfigModule，也不再提供第三方默认地址兜底；请使用宿主的 ConfigModule 或 FoundationConfigBootstrap/FoundationAppStartupInitializer 声明式入口"
+)
 class GlobalConfiguration : ConfigModule {
 
     override fun applyOptions(context: Context?, builder: GlobalConfigModule.Builder) {
-//        // 实际项目实现时可以 配置Release环境,让框架不再打印 Http 请求和响应的信息
-//        if (!BuildConfig.LOG_DEBUG)
-//            builder.printHttpLogLevel(RequestInterceptor.Level.NONE)
-        // 配置默认域名
-        builder.baseurl("https://api.github.com")
-//            .globalHttpHandler(context?.let { GlobalHttpHandlerImpl(it) })
+        // 3.0.0-alpha04：已删除第三方默认地址兜底。
+        // 宿主若显式注册本类，必须在自己的 ConfigModule 中设置 baseurl，否则 FoundationConfig.build() fail-fast。
+        builder
             .responseErrorListener(context?.let { ResponseErrorListenerImpl(it) })
             .gsonConfiguration(object : AppModule.GsonConfiguration {
                 override fun configGson(context: Context?, builder: GsonBuilder?) {

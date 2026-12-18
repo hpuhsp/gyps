@@ -1,6 +1,7 @@
 package com.swallow.fly.storage
 
 import android.content.SharedPreferences
+import com.swallow.fly.base.app.config.FoundationConfig as AppFoundationConfig
 
 /**
  * @Description: [SharedPreferences] 的 MMKV 适配器（Adapter 模式 + 镜像双写）。
@@ -26,7 +27,7 @@ class MmkvSharedPreferencesAdapter @JvmOverloads constructor(
     }
 
     private fun migrateIfNeeded() {
-        if (!FoundationConfig.migrateFromSp) return
+        if (!AppFoundationConfig.migrateFromSp) return
         if (safeContains(MIGRATION_FLAG)) return
         try {
             val legacyAll = legacySp.all

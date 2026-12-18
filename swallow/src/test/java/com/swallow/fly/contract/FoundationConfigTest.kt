@@ -49,7 +49,8 @@ class FoundationConfigTest {
     fun `源码中不得残留 github 默认 URL`() {
         listOf(
             "src/main/java/com/swallow/fly/base/app/config/FoundationConfig.kt",
-            "src/main/java/com/swallow/fly/base/app/config/GlobalConfigModule.kt"
+            "src/main/java/com/swallow/fly/base/app/config/GlobalConfigModule.kt",
+            "src/main/java/com/swallow/fly/base/app/config/GlobalConfiguration.kt"
         ).forEach { path ->
             val src = File(path).readText()
             assertFalse("$path 仍包含 api.github.com 默认值", src.contains("api.github.com"))

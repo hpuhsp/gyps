@@ -1,0 +1,107 @@
+plugins {
+    id 'java-library'
+    id 'org.jetbrains.kotlin.jvm'
+    id 'maven-publish'
+    id 'signing'
+}
+
+group = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
+version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha04')
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+    withSourcesJar()
+    withJavadocJar()
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+dependencies {
+    // 纯 JVM/KMM 友好：只依赖 kotlinx-coroutines-core（KMP 兼容），零 Android。
+    api libs.kotlinx.coroutines.core
+    testImplementation libs.junit
+    testImplementation libs.kotlinx.coroutines.test
+}
+
+publishing {
+    publications {
+        release(MavenPublication) {
+            from components.java
+            groupId = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
+            artifactId = 'foundation-contracts'
+            version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha04')
+            pom {
+                name = providers.gradleProperty('POM_CONTRACTS_NAME').getOrElse('Foundation Contracts')
+                description = providers.gradleProperty('POM_CONTRACTS_DESCRIPTION')
+                        .getOrElse('Pure Kotlin/JVM contracts for gyps/flysdk/comp-android (KMM & pluginization prerequisite)')
+                url = providers.gradleProperty('POM_URL').getOrElse('https://github.com/hpuhsp/Gyps/')
+                inceptionYear = providers.gradleProperty('POM_INCEPTION_YEAR').getOrElse('2025')
+                licenses {
+                    license {
+                        name = providers.gradleProperty('POM_LICENSE_NAME').getOrElse('The Apache Software License, Version 2.0')
+                        url = providers.gradleProperty('POM_LICENSE_URL').getOrElse('https://www.apache.org/licenses/LICENSE-2.0.txt')
+                        distribution = providers.gradleProperty('POM_LICENSE_DIST').getOrElse('repo')
+                    }
+                }
+                developers {
+                    developer {
+                        id = providers.gradleProperty('POM_DEVELOPER_ID').getOrElse('hpuhsp')
+                        name = providers.gradleProperty('POM_DEVELOPER_NAME').getOrElse('Leo')
+                        url = providers.gradleProperty('POM_DEVELOPER_URL').getOrElse('https://github.com/hpuhsp/')
+                        email = providers.gradleProperty('POM_DEVELOPER_EMAIL').getOrElse('')
+                    }
+                }
+                scm {
+                    url = providers.gradleProperty('POM_SCM_URL').getOrElse('https://github.com/hpuhsp/gyps')
+                    connection = providers.gradleProperty('POM_SCM_CONNECTION').getOrElse('scm:git:github.com/hpuhsp/gyps.git')
+                    developerConnection = providers.gradleProperty('POM_SCM_DEV_CONNECTION').getOrElse('scm:git:ssh://github.com/hpuhsp/gyps.git')
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'localStaging'
+            url = uri(rootProject.layout.buildDirectory.dir('staging-repo'))
+        }
+        def remoteUrl = providers.gradleProperty('FOUNDATION_MAVEN_URL')
+                .orElse(providers.environmentVariable('FOUNDATION_MAVEN_URL')).orNull
+        if (remoteUrl) {
+            maven {
+                name = 'enterprise'
+                url = uri(remoteUrl)
+                credentials {
+                    username = providers.gradleProperty('FOUNDATION_MAVEN_USER')
+                            .orElse(providers.environmentVariable('FOUNDATION_MAVEN_USER')).orNull
+                    password = providers.gradleProperty('FOUNDATION_MAVEN_PASSWORD')
+                            .orElse(providers.environmentVariable('FOUNDATION_MAVEN_PASSWORD')).orNull
+                }
+            }
+        }
+    }
+}
+
+def gnupgKeyName = providers.gradleProperty('signing.gnupg.keyName').getOrElse('').trim()
+def inMemoryKey = providers.gradleProperty('signingInMemoryKey').orNull
+        ?: providers.environmentVariable('ORG_GRADLE_PROJECT_signingInMemoryKey').orNull
+def inMemoryPassword = providers.gradleProperty('signingInMemoryPassword').orNull
+        ?: providers.environmentVariable('ORG_GRADLE_PROJECT_signingInMemoryPassword').orNull
+
+if (inMemoryKey || gnupgKeyName) {
+    signing {
+        required = true
+        if (inMemoryKey) {
+            useInMemoryPgpKeys(inMemoryKey, inMemoryPassword)
+        } else {
+            useGpgCmd()
+        }
+        sign publishing.publications.release
+    }
+} else {
+    logger.lifecycle("[signing] foundation-contracts：未配置签名凭据，跳过发布签名；publishToMavenLocal 与离线门禁不受影响")
+}

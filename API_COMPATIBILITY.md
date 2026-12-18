@@ -1,5 +1,15 @@
 # API 兼容性对照：`com.github.hpuhsp:gyps:1.4.5` → `io.github.hpuhsp:dream-whale:2.0.0-rc.1`
 
+> ## 3.0.0-alpha04（Wave 4）增量说明（全部 Additive，零破坏）
+>
+> - **新增纯 Kotlin/JVM 模块** `io.github.hpuhsp:foundation-contracts`（`HttpResult`/`BaseResponse`/`HttpError`/`ErrorMapper`/`ErrorDisplayStrategy`/`CryptoProvider`/`NoOpCryptoProvider`/`RetryPolicy`/`KVStore`/`AsyncKeyValueStore`/`StorageNamespace`/`PagingUiState`/`ResponseErrorListener`），**包名不变**；`dream-whale` 通过 `api` 重导出，下游 `import` 零改动。
+> - **新增兼容桥模块** `io.github.hpuhsp:foundation-legacy-compat`：承接从 `swallow` 的 `api` 收窄出来的过渡依赖（eventbus / easypermissions / utilcodex / timber / mmkv / room / glide / retrofit / therouter / multidex / lifecycle-common-java8 / viewmodel-savedstate / coroutines-android）；`swallow` 仍 `api` 依赖它，下游编译 classpath 不变。`swallow` 自身 `api` 行由 31 收敛到 15（含两个 project api）。
+> - `com.swallow.fly.storage.FoundationConfig` 已 **@Deprecated** 并委托到 `com.swallow.fly.base.app.config.FoundationConfig`（含 `kvBackend` / `migrateFromSp`），旧 import 与调用写法继续可用。
+> - `swallow` manifest **不再自动注册** 默认 `GlobalConfiguration`，并删除第三方默认地址兜底；新增可选声明式配置入口：Hilt `FoundationConfigHiltEntryPoint` + `FoundationConfigBootstrap.installFromHilt(app)`，以及 AndroidX App Startup `FoundationAppStartupInitializer`（manifest meta-data `com.swallow.fly.FOUNDATION_BASE_URL` / `FOUNDATION_IS_DEBUG`）。既有 `ConfigModule` + `ManifestParser` 路径保持兼容。
+> - `CoroutineCallAdapterFactory` 标记 **@Deprecated**（仍保留注册，4.0 计划移除）；`FoundationConfig.Builder` 新增 `connectTimeoutMs/readTimeoutMs/writeTimeoutMs/callTimeoutMs`（默认 10/10/10/30s）；`RetryPolicy` 支持指数退避参数；`CryptoProvider` 新增 `VersionNegotiatingCryptoProvider`（默认兼容 V1）；`BaseUiStateViewModel` 新增可选 `SavedStateHandle` 构造重载，新增 `PagingUiState<T>` 模板；`swallow/consumer-rules.pro` 补齐 R8 规则。
+> - `foundation-bom:3.0.0-alpha04` 统一约束 `dream-whale` / `foundation-contracts` / `foundation-legacy-compat` / `com.walle.mobile:base:3.0.0-alpha03` / `androidx.startup:startup-runtime:1.1.1`。
+
+
 > 本文档由 LoopForge SOP 运行单 `gyps-flysdk-upgrade`（Milestone A）产出。
 > 目标：让所有接入方在不改业务代码的前提下完成坐标升级；确需改动的地方逐条列出。
 > 红线：本文不记录任何签名/发布凭据，也不包含任何内网地址。

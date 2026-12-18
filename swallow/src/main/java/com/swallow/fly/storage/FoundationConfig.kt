@@ -1,12 +1,20 @@
 package com.swallow.fly.storage
 
 /**
- * @Description: KV 存储后端开关（Builder / DSL 风格）。
- *               默认 [KvBackend.MMKV_DUAL_WRITE]：MMKV 主写 + 旧 XML SharedPreferences 镜像双写；
- *               线上异常时可切 [KvBackend.LEGACY_SP_ONLY] 一行回滚到纯 SP（数据因双写仍然完整）。
+ * 兼容壳（3.0.0-alpha04 起 **@Deprecated**）：KV 存储后端开关已合并到
+ * [com.swallow.fly.base.app.config.FoundationConfig]（唯一真源）。
+ *
+ * 本对象保留只为下游既有源码/字节码零割裂（`import com.swallow.fly.storage.FoundationConfig`
+ * 与 `FoundationConfig.kvBackend` / `FoundationConfig.KvBackend` 均继续可用），所有读写都委托到
+ * 新配置对象，不再保存独立状态。
  */
+@Deprecated(
+    "3.0.0-alpha04：已合并到 com.swallow.fly.base.app.config.FoundationConfig（同名字段 kvBackend/migrateFromSp），请改用新包名"
+)
 object FoundationConfig {
 
+    /** 兼容枚举（映射到 [com.swallow.fly.base.app.config.FoundationConfig.KvBackend]）。 */
+    @Deprecated("Use com.swallow.fly.base.app.config.FoundationConfig.KvBackend")
     enum class KvBackend {
         /** MMKV 为主，旧 SharedPreferences 镜像双写（默认，灰度期推荐） */
         MMKV_DUAL_WRITE,
@@ -15,14 +23,27 @@ object FoundationConfig {
         LEGACY_SP_ONLY
     }
 
-    @Volatile
-    var kvBackend: KvBackend = KvBackend.MMKV_DUAL_WRITE
+    var kvBackend: KvBackend
+        get() = when (com.swallow.fly.base.app.config.FoundationConfig.kvBackend) {
+            com.swallow.fly.base.app.config.FoundationConfig.KvBackend.LEGACY_SP_ONLY -> KvBackend.LEGACY_SP_ONLY
+            com.swallow.fly.base.app.config.FoundationConfig.KvBackend.MMKV_DUAL_WRITE -> KvBackend.MMKV_DUAL_WRITE
+        }
+        set(value) {
+            com.swallow.fly.base.app.config.FoundationConfig.kvBackend = when (value) {
+                KvBackend.LEGACY_SP_ONLY ->
+                    com.swallow.fly.base.app.config.FoundationConfig.KvBackend.LEGACY_SP_ONLY
+                KvBackend.MMKV_DUAL_WRITE ->
+                    com.swallow.fly.base.app.config.FoundationConfig.KvBackend.MMKV_DUAL_WRITE
+            }
+        }
 
-    /** 是否允许首次把旧 SP 数据导入 MMKV（默认开启） */
-    @Volatile
-    var migrateFromSp: Boolean = true
+    var migrateFromSp: Boolean
+        get() = com.swallow.fly.base.app.config.FoundationConfig.migrateFromSp
+        set(value) {
+            com.swallow.fly.base.app.config.FoundationConfig.migrateFromSp = value
+        }
 
-    /** DSL 式配置；宿主可在 Application 初始化时覆盖 */
+    /** DSL 式配置（兼容旧写法）；宿主可在 Application 初始化时覆盖。 */
     fun configure(block: Builder.() -> Unit) {
         Builder().apply(block).applyTo()
     }
@@ -41,3 +62,4 @@ object FoundationConfig {
         }
     }
 }
+

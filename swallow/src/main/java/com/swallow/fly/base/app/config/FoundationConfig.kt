@@ -54,8 +54,28 @@ class FoundationConfig private constructor(
     /** 异常 → 结构化错误映射策略；默认 [DefaultErrorMapper]。 */
     val errorMapper: ErrorMapper,
     /** 错误展示策略；默认 [NoOpErrorDisplayStrategy]（库不直接弹 UI）。 */
-    val errorDisplayStrategy: ErrorDisplayStrategy
+    val errorDisplayStrategy: ErrorDisplayStrategy,
+    /** OkHttp 连接超时（毫秒，3.0.0-alpha04 起可配置，默认 10s）。 */
+    val connectTimeoutMs: Long,
+    /** OkHttp 读取超时（毫秒，默认 10s）。 */
+    val readTimeoutMs: Long,
+    /** OkHttp 写入超时（毫秒，默认 10s；3.0.0-alpha04 补齐）。 */
+    val writeTimeoutMs: Long,
+    /** OkHttp 整体调用超时（毫秒，默认 30s；3.0.0-alpha04 补齐，防「读一字节缓一秒」永久挂起）。 */
+    val callTimeoutMs: Long
 ) {
+
+    /**
+     * KV 存储后端开关（3.0.0-alpha04 从已废弃的 `com.swallow.fly.storage.FoundationConfig` 合并而来）。
+     * [KVStoreFactory] 唯一读取本开关；旧包名对象保留为 @Deprecated 委托壳。
+     */
+    enum class KvBackend {
+        /** MMKV 为主，旧 SharedPreferences 镜像双写（默认，灰度期推荐） */
+        MMKV_DUAL_WRITE,
+
+        /** 只走旧 SharedPreferences，完全关闭 MMKV（回滚开关） */
+        LEGACY_SP_ONLY
+    }
 
     /**
      * 解析最终 BaseUrl：优先 [baseUrl]（动态域名），否则 [apiUrl]（静态）；都没有则失败。
@@ -88,6 +108,10 @@ class FoundationConfig private constructor(
         private var cryptoProvider: CryptoProvider = NoOpCryptoProvider
         private var errorMapper: ErrorMapper = DefaultErrorMapper()
         private var errorDisplayStrategy: ErrorDisplayStrategy = NoOpErrorDisplayStrategy
+        private var connectTimeoutMs: Long = DEFAULT_CONNECT_TIMEOUT_MS
+        private var readTimeoutMs: Long = DEFAULT_READ_TIMEOUT_MS
+        private var writeTimeoutMs: Long = DEFAULT_WRITE_TIMEOUT_MS
+        private var callTimeoutMs: Long = DEFAULT_CALL_TIMEOUT_MS
 
         fun baseurl(baseUrl: String?): Builder {
             if (baseUrl.isNullOrEmpty()) {
@@ -190,6 +214,35 @@ class FoundationConfig private constructor(
             return this
         }
 
+        /** 3.0.0-alpha04：OkHttp 超时配置（毫秒）。传 0 表示不限制。 */
+        fun connectTimeoutMs(timeoutMs: Long): Builder {
+            this.connectTimeoutMs = requireNonNegative(timeoutMs, "connectTimeoutMs")
+            return this
+        }
+
+        fun readTimeoutMs(timeoutMs: Long): Builder {
+            this.readTimeoutMs = requireNonNegative(timeoutMs, "readTimeoutMs")
+            return this
+        }
+
+        fun writeTimeoutMs(timeoutMs: Long): Builder {
+            this.writeTimeoutMs = requireNonNegative(timeoutMs, "writeTimeoutMs")
+            return this
+        }
+
+        fun callTimeoutMs(timeoutMs: Long): Builder {
+            this.callTimeoutMs = requireNonNegative(timeoutMs, "callTimeoutMs")
+            return this
+        }
+
+        private fun requireNonNegative(value: Long, name: String): Long {
+            require(value >= 0L) { "$name 不能为负数: $value" }
+            return value
+        }
+
+        /** 供声明式入口（Hilt / App Startup）判断是否具备可构建配置，避免无配置时抛异常打断启动。 */
+        fun hasBaseUrl(): Boolean = apiUrl != null || baseUrl != null
+
         /**
          * 产出不可变快照。**必须至少配置一种 BaseUrl**（静态 `baseurl(String)` 或动态 `baseurl(BaseUrl)`），
          * 否则抛 [IllegalStateException]（不再静默回落到第三方默认地址）。
@@ -219,15 +272,37 @@ class FoundationConfig private constructor(
                 isDebug = isDebug,
                 cryptoProvider = cryptoProvider,
                 errorMapper = errorMapper,
-                errorDisplayStrategy = errorDisplayStrategy
+                errorDisplayStrategy = errorDisplayStrategy,
+                connectTimeoutMs = connectTimeoutMs,
+                readTimeoutMs = readTimeoutMs,
+                writeTimeoutMs = writeTimeoutMs,
+                callTimeoutMs = callTimeoutMs
             )
         }
     }
 
     companion object {
 
+        const val DEFAULT_CONNECT_TIMEOUT_MS: Long = 10_000L
+        const val DEFAULT_READ_TIMEOUT_MS: Long = 10_000L
+        const val DEFAULT_WRITE_TIMEOUT_MS: Long = 10_000L
+        const val DEFAULT_CALL_TIMEOUT_MS: Long = 30_000L
+
         @Volatile
         private var installed: FoundationConfig? = null
+
+        /**
+         * KV 后端开关（3.0.0-alpha04 合并自 storage.FoundationConfig）。
+         * 保持进程级可切换（线上异常时一行回滚 LEGACY_SP_ONLY），旧包名对象委托到此处。
+         */
+        @JvmStatic
+        @Volatile
+        var kvBackend: KvBackend = KvBackend.MMKV_DUAL_WRITE
+
+        /** 是否允许首次把旧 SP 数据导入 MMKV（默认开启）。 */
+        @JvmStatic
+        @Volatile
+        var migrateFromSp: Boolean = true
 
         @JvmStatic
         fun builder(): Builder = Builder()
@@ -252,10 +327,12 @@ class FoundationConfig private constructor(
         @JvmStatic
         fun isDebugEnabled(): Boolean = installed?.isDebug ?: false
 
-        /** 仅供单测隔离：清空已安装配置。 */
+        /** 仅供单测隔离：清空已安装配置与存储开关。 */
         @JvmStatic
         fun resetForTest() {
             installed = null
+            kvBackend = KvBackend.MMKV_DUAL_WRITE
+            migrateFromSp = true
         }
     }
 }

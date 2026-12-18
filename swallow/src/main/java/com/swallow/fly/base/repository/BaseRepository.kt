@@ -1,10 +1,13 @@
 package com.swallow.fly.base.repository
 
+import com.swallow.fly.http.RetryPolicy
+import com.swallow.fly.http.applyRetryPolicy
 import com.swallow.fly.http.manager.RepositoryManager
 import com.swallow.fly.http.result.HttpResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import javax.inject.Inject
@@ -139,13 +142,27 @@ abstract class BaseRepository {
      *
      * 注意：`HttpResult` 只有 `Success` / `Failure` 两个变体，本方法不会新增 `Error`。
      */
-    protected fun <T> safeApiFlow(call: suspend () -> T): Flow<HttpResult<T>> = flow {
-        try {
-            emit(HttpResult.Success(call()))
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (t: Throwable) {
+    protected fun <T> safeApiFlow(call: suspend () -> T): Flow<HttpResult<T>> =
+        safeApiFlow(RetryPolicy.None, call)
+
+    /**
+     * 带显式重试策略的安全请求模板（3.0.0-alpha04，Additive；原单参重载保持 ABI 不变）。
+     *
+     * - 默认 `call()` 只执行一次；仅显式传 [RetryPolicy.Idempotent] 才允许幂等失败重试；
+     * - 支持指数退避参数（`initialDelayMillis/backoffFactor/maxDelayMillis`），默认 0 延迟兼容 alpha03；
+     * - 重试与异常捕获顺序：`flow { call } .applyRetryPolicy(policy) .catch { emit(Failure) }`，
+     *   即每次重试都走同一完成原子；协程取消永远原样抛出。
+     */
+    protected fun <T> safeApiFlow(
+        retryPolicy: RetryPolicy,
+        call: suspend () -> T
+    ): Flow<HttpResult<T>> = flow<HttpResult<T>> {
+        emit(HttpResult.Success(call()))
+    }
+        .applyRetryPolicy(retryPolicy)
+        .catch { t ->
+            if (t is CancellationException) throw t
             emit(HttpResult.Failure(handleError(t) ?: t))
         }
-    }.flowOn(Dispatchers.IO)
+        .flowOn(Dispatchers.IO)
 }

@@ -1,5 +1,6 @@
 package com.swallow.fly.base.viewmodel
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -19,8 +20,38 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * - 新基类把两者彻底分开：状态用 `StateFlow`、事件用 `Channel`，不需要任何 suppress。
  *
  * 迁移策略：**只对新页面开放**。既有页面继续用 `BaseViewModel`，不做批量改造。
+ *
+ * 3.0.0-alpha04（Additive）：
+ * - 保留无参构造 `BaseUiStateViewModel()`（兼容既有子类）；
+ * - 新增可选 `SavedStateHandle` 构造重载：`class X @Inject constructor(handle: SavedStateHandle) :
+ *   BaseUiStateViewModel<S, E>(handle)`（Hilt `@HiltViewModel` 原生支持），提供 [savedState] /
+ *   [putSavedState] 便捷读写；
+ * - 通用分页状态模板 `PagingUiState<T>` 已迁入 `:foundation-contracts`（同包名 `com.swallow.fly.base.viewmodel`）。
  */
-abstract class BaseUiStateViewModel<S : Any, E : Any> : ViewModel() {
+abstract class BaseUiStateViewModel<S : Any, E : Any> : ViewModel {
+
+    private var _savedStateHandle: SavedStateHandle? = null
+
+    /** 可选的 SavedStateHandle（仅在通过带参构造创建时非空）。 */
+    protected val savedStateHandle: SavedStateHandle?
+        get() = _savedStateHandle
+
+    /** 兼容无参构造（Hilt 直接 @Inject constructor() 或测试子类）。 */
+    constructor() : super()
+
+    /** 可选 SavedStateHandle 构造重载（3.0.0-alpha04 新增）；handle 由 Hilt 注入并保存在属性中。 */
+    constructor(savedStateHandle: SavedStateHandle) : super() {
+        _savedStateHandle = savedStateHandle
+    }
+
+    /** 读取持久化状态；无句柄或不存在时返回 [defaultValue]。 */
+    protected fun <T> savedState(key: String, defaultValue: T): T =
+        _savedStateHandle?.get<T>(key) ?: defaultValue
+
+    /** 写入持久化状态（无句柄时为 no-op，不抛异常）。 */
+    protected fun putSavedState(key: String, value: Any?) {
+        _savedStateHandle?.set(key, value)
+    }
 
     /** 初始状态（构造期调用一次，必须是纯函数、不依赖 Android 上下文）。 */
     protected abstract fun initialState(): S

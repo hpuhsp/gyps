@@ -172,3 +172,41 @@
 -keepclassmembers class * {
     @pub.devrel.easypermissions.AfterPermissionGranted <methods>;
 }
+
+############ 3.0.0-alpha04 swallow R8-ready 规则补充 ##############
+# 保留泛型签名/注解（Gson 反序列化 BaseResponse<T> 与 Retrofit 接口返回值需要）
+-keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*,Exceptions
+
+# ConfigModule 由 ManifestParser 按 manifest meta-data 反射实例化
+-keep class * implements com.swallow.fly.base.app.ConfigModule { <init>(); }
+-keep class com.swallow.fly.base.app.config.GlobalConfiguration { *; }
+-keep class com.swallow.fly.base.app.config.FoundationConfig { *; }
+-keep class com.swallow.fly.base.app.config.FoundationConfig$Builder { *; }
+-keep class com.swallow.fly.base.app.config.FoundationConfig$KvBackend { *; }
+-keep class com.swallow.fly.base.app.config.FoundationAppStartupInitializer { *; }
+-keep class com.swallow.fly.base.app.config.FoundationConfigBootstrap { *; }
+-keepclassmembers class * implements com.swallow.fly.base.app.config.FoundationConfigContributor { *; }
+
+# 纯契约与网络模型（Gson 反射字段 + 策略实现可被宿主替换）
+-keep class com.swallow.fly.http.result.** { *; }
+-keep class com.swallow.fly.http.error.** { *; }
+-keep class com.swallow.fly.http.crypto.** { *; }
+-keep class com.swallow.fly.http.RetryPolicy { *; }
+-keep class com.swallow.fly.http.RetryPolicy$* { *; }
+-keep interface com.swallow.fly.http.crypto.CryptoProvider { *; }
+-keep interface com.swallow.fly.http.crypto.VersionNegotiatingCryptoProvider { *; }
+-keep interface com.swallow.fly.http.error.ErrorMapper { *; }
+-keep interface com.swallow.fly.http.error.ErrorDisplayStrategy { *; }
+-keep interface com.swallow.fly.http.ResponseErrorListener { *; }
+-keep interface com.swallow.fly.http.interceptor.GlobalHttpHandler { *; }
+-keep interface com.swallow.fly.storage.KVStore { *; }
+-keep class com.swallow.fly.storage.StorageNamespace { *; }
+-keep class com.swallow.fly.base.viewmodel.BaseUiStateViewModel { *; }
+-keep class com.swallow.fly.base.viewmodel.PagingUiState { *; }
+-keep class com.swallow.fly.db.** { *; }
+-keep class com.swallow.fly.http.manager.** { *; }
+-keep class com.swallow.fly.base.repository.BaseRepository { *; }
+-keep interface com.swallow.fly.base.repository.ErrorHandler { *; }
+
+# 使用 org.apache.http.legacy 的存量接口在 R8 下允许缺失告警
+-dontwarn org.apache.http.**

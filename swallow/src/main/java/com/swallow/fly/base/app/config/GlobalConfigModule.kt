@@ -117,6 +117,15 @@ object GlobalConfigModule {
         fun errorDisplayStrategy(strategy: ErrorDisplayStrategy): Builder =
             apply { delegate.errorDisplayStrategy(strategy) }
 
+        /** 3.0.0-alpha04：超时透传（与 FoundationConfig.Builder 保持一致） */
+        fun connectTimeoutMs(timeoutMs: Long): Builder = apply { delegate.connectTimeoutMs(timeoutMs) }
+
+        fun readTimeoutMs(timeoutMs: Long): Builder = apply { delegate.readTimeoutMs(timeoutMs) }
+
+        fun writeTimeoutMs(timeoutMs: Long): Builder = apply { delegate.writeTimeoutMs(timeoutMs) }
+
+        fun callTimeoutMs(timeoutMs: Long): Builder = apply { delegate.callTimeoutMs(timeoutMs) }
+
         internal fun buildConfig(): FoundationConfig = delegate.build()
     }
 

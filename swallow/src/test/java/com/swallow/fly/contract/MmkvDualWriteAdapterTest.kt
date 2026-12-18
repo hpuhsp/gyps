@@ -1,6 +1,6 @@
 package com.swallow.fly.contract
 
-import com.swallow.fly.storage.FoundationConfig
+import com.swallow.fly.base.app.config.FoundationConfig as AppFoundationConfig
 import com.swallow.fly.storage.MmkvSharedPreferencesAdapter
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,8 +23,8 @@ class MmkvDualWriteAdapterTest {
 
     @After
     fun tearDown() {
-        FoundationConfig.kvBackend = FoundationConfig.KvBackend.MMKV_DUAL_WRITE
-        FoundationConfig.migrateFromSp = true
+        AppFoundationConfig.kvBackend = AppFoundationConfig.KvBackend.MMKV_DUAL_WRITE
+        AppFoundationConfig.migrateFromSp = true
     }
 
     @Test
@@ -94,7 +94,7 @@ class MmkvDualWriteAdapterTest {
 
     @Test
     fun `legacy backend switch skips migration`() {
-        FoundationConfig.migrateFromSp = false
+        AppFoundationConfig.migrateFromSp = false
         legacy.map["only_legacy"] = "x"
 
         val adapter = MmkvSharedPreferencesAdapter("SH_omp", legacy, backend)

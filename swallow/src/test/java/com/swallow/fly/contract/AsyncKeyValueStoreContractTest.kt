@@ -2,7 +2,8 @@ package com.swallow.fly.contract
 
 import com.swallow.fly.storage.AsyncKeyValueStore
 import com.swallow.fly.storage.BlockingAsyncKeyValueStore
-import com.swallow.fly.storage.FoundationConfig
+import com.swallow.fly.base.app.config.FoundationConfig as AppFoundationConfig
+import com.swallow.fly.storage.FoundationConfig as LegacyStorageFoundationConfig
 import com.swallow.fly.storage.MmkvSharedPreferencesAdapter
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -17,11 +18,11 @@ import org.junit.Test
  */
 class AsyncKeyValueStoreContractTest {
 
-    private val originalBackend = FoundationConfig.kvBackend
+    private val originalBackend = AppFoundationConfig.kvBackend
 
     @After
     fun tearDown() {
-        FoundationConfig.kvBackend = originalBackend
+        AppFoundationConfig.kvBackend = originalBackend
     }
 
     @Test
@@ -44,7 +45,7 @@ class AsyncKeyValueStoreContractTest {
 
     @Test
     fun `editor clear keeps pending puts and applies them after the clear`() {
-        FoundationConfig.kvBackend = FoundationConfig.KvBackend.MMKV_DUAL_WRITE
+        AppFoundationConfig.kvBackend = AppFoundationConfig.KvBackend.MMKV_DUAL_WRITE
         val legacy = FakeSharedPreferences()
         legacy.edit().putString("old", "value").apply()
         val backend = FakeKVStore()
@@ -61,7 +62,7 @@ class AsyncKeyValueStoreContractTest {
 
     @Test
     fun `clear resets migration flag so stale xml is not re-imported`() {
-        FoundationConfig.kvBackend = FoundationConfig.KvBackend.MMKV_DUAL_WRITE
+        AppFoundationConfig.kvBackend = AppFoundationConfig.KvBackend.MMKV_DUAL_WRITE
         val legacy = FakeSharedPreferences()
         legacy.edit().putString("legacyKey", "legacyValue").apply()
         val backend = FakeKVStore()
