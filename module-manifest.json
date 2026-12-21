@@ -8,8 +8,8 @@
     "io.github.hpuhsp:foundation-legacy-compat",
     "io.github.hpuhsp:foundation-bom"
   ],
-  "version": "3.0.0-alpha06",
-  "branch": "feat/wave6-quality-3.0.0-alpha06",
+  "version": "3.0.0-alpha07",
+  "branch": "feat/wave7-capabilities-3.0.0-alpha07",
   "toolchain": {
     "gradle": "9.6.0",
     "agp": "9.5.3",

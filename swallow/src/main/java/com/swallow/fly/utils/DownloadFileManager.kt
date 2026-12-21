@@ -81,14 +81,23 @@ object DownloadFileManager {
                         }
                         callBack.downloadSuccess(saveFile)
                     } catch (e: IOException) {
+                        cleanupPartialFile(saveFile)
                         logd { "------------下载失败！--------> $e" }
                         callBack.downloadFailure()
                     } catch (e: Exception) {
+                        cleanupPartialFile(saveFile)
                         logd { "------------下载失败！--------> $e" }
                         callBack.downloadFailure()
                     }
                 }
             })
+    }
+
+    /**
+     * 清理写流中断产生的半截文件（3.0.0-alpha07 Nit-2）：仅删除已存在的 saveFile，失败不覆盖原始异常。
+     */
+    private fun cleanupPartialFile(saveFile: File) {
+        runCatching { if (saveFile.exists()) saveFile.delete() }
     }
 
     /**

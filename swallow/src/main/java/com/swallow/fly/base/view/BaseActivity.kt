@@ -21,13 +21,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import androidx.viewbinding.ViewBinding
-import com.blankj.utilcode.util.ToastUtils
 import com.google.android.material.snackbar.Snackbar
 import com.gyf.immersionbar.ImmersionBar
 import com.swallow.fly.R
 import com.swallow.fly.base.IActivity
 import com.swallow.fly.base.event.EventArgs
 import com.swallow.fly.base.viewmodel.BaseViewModel
+import com.swallow.fly.ext.toastOnMain
 import com.swallow.fly.widget.CustomProgressDialog
 import org.greenrobot.eventbus.EventBus
 import java.lang.reflect.ParameterizedType
@@ -386,7 +386,7 @@ abstract class BaseActivity<VM : BaseViewModel, VB : ViewBinding> : AppCompatAct
      * 隐藏进度框
      */
     open fun hideDialog() {
-        loadingDialog.dismiss()
+        dismissLoadingDialogSafely()
     }
 
 
@@ -398,7 +398,7 @@ abstract class BaseActivity<VM : BaseViewModel, VB : ViewBinding> : AppCompatAct
             if (message.toString().isNullOrBlank()) {
                 return
             }
-            ToastUtils.showShort(it)
+            toastOnMain(it)
         }
     }
 

@@ -10,8 +10,11 @@ import java.util.*
  * @Author:   Hsp
  * @Email:    1101121039@qq.com
  * @CreateTime:     2020/8/30 9:49
- * @UpdateRemark:   更新说明：
+ * @UpdateRemark:   更新说明：3.0.0-alpha07 标记 @Deprecated，迁移至 FoundationConfigContributor (@IntoSet) + App Startup
  */
+@Deprecated(
+    "3.0.0-alpha07：请迁移至 FoundationConfigContributor (@IntoSet) + App Startup；ConfigModule 将在 4.0 移除"
+)
 class ManifestParser(val context: Context) {
 
     fun parse(): ArrayList<ConfigModule> {

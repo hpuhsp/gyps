@@ -15,12 +15,12 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import androidx.viewbinding.ViewBinding
-import com.blankj.utilcode.util.ToastUtils
 import com.google.android.material.snackbar.Snackbar
 import com.swallow.fly.R
 import com.swallow.fly.base.IFragment
 import com.swallow.fly.base.event.EventArgs
 import com.swallow.fly.base.viewmodel.BaseViewModel
+import com.swallow.fly.ext.toastOnMain
 import com.swallow.fly.widget.CustomProgressDialog
 import org.greenrobot.eventbus.EventBus
 import java.lang.Exception
@@ -258,7 +258,7 @@ abstract class BaseFragment<VM : BaseViewModel, VB : ViewBinding> : Fragment(), 
     @SuppressLint("ShowToast")
     open fun showToast(message: CharSequence?) {
         message?.let {
-            ToastUtils.showShort(it)
+            context?.toastOnMain(it)
         }
     }
 
