@@ -304,6 +304,15 @@ class FoundationConfig private constructor(
         @Volatile
         var migrateFromSp: Boolean = true
 
+        /**
+         * KV 多进程模式开关（3.0.0-alpha06，默认 false）。
+         * false = MMKV.SINGLE_PROCESS_MODE（与历史版本完全一致，零割裂）；
+         * 多进程宿主可置 true 切换为 MMKV.MULTI_PROCESS_MODE（须在首次访问 KV 前设置）。
+         */
+        @JvmStatic
+        @Volatile
+        var kvMultiProcess: Boolean = false
+
         @JvmStatic
         fun builder(): Builder = Builder()
 
@@ -333,6 +342,7 @@ class FoundationConfig private constructor(
             installed = null
             kvBackend = KvBackend.MMKV_DUAL_WRITE
             migrateFromSp = true
+            kvMultiProcess = false
         }
     }
 }

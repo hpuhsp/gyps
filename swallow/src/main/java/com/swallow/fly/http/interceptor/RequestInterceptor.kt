@@ -7,6 +7,9 @@ import com.swallow.fly.http.crypto.SafeBodyBuffer
 import com.swallow.fly.utils.UrlEncoderUtils
 import okhttp3.*
 import okio.Buffer
+import okio.Sink
+import okio.Timeout
+import okio.buffer
 import timber.log.Timber
 import java.io.IOException
 import java.io.UnsupportedEncodingException
@@ -159,7 +162,7 @@ class RequestInterceptor @Inject constructor(
             val peek = SafeBodyBuffer.peek(response, MAX_LOG_BODY_BYTES)
             peek?.text ?: ""
         } catch (e: IOException) {
-            e.printStackTrace()
+            Timber.w(e, "RequestInterceptor printResult 失败")
             "{\"error\": \"" + e.message + "\"}"
         }
     }
@@ -175,20 +178,42 @@ class RequestInterceptor @Inject constructor(
     fun parseParams(request: Request): String {
         return try {
             val body = request.newBuilder().build().body ?: return ""
-            val requestbuffer = Buffer()
-            body.writeTo(requestbuffer)
             var charset = Charset.forName("UTF-8")
             val contentType = body.contentType()
             if (contentType != null) {
                 charset = contentType.charset(charset)
             }
-            var json: String = requestbuffer.readString(charset)
+            // 3.0.0-alpha06：请求体日志有界缓冲（最多 MAX_LOG_BODY_BYTES），防止大请求体全量入内存
+            val boundedBuffer = Buffer()
+            var captured = 0L
+            val captureSink = object : Sink {
+                override fun write(source: Buffer, byteCount: Long) {
+                    val budget = (MAX_LOG_BODY_BYTES - captured).coerceAtLeast(0L)
+                    val toCapture = minOf(byteCount, budget)
+                    if (toCapture > 0L) {
+                        boundedBuffer.write(source, toCapture)
+                        captured += toCapture
+                    }
+                    val toSkip = byteCount - toCapture
+                    if (toSkip > 0L) source.skip(toSkip)
+                }
+
+                override fun flush() = Unit
+
+                override fun timeout(): Timeout = Timeout.NONE
+
+                override fun close() = Unit
+            }
+            val sink = captureSink.buffer()
+            body.writeTo(sink)
+            sink.flush()
+            var json: String = boundedBuffer.readString(charset)
             if (UrlEncoderUtils.hasUrlEncoded(json)) {
                 json = URLDecoder.decode(json, convertCharset(charset))
             }
             CharacterHandler.jsonFormat(json) ?: ""
         } catch (e: IOException) {
-            e.printStackTrace()
+            Timber.w(e, "RequestInterceptor parseParams 失败")
             "{\"error\": \"" + e.message + "\"}"
         }
     }

@@ -21,33 +21,34 @@ import com.google.gson.reflect.TypeToken
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
+/** 共享线程安全 Gson 实例（3.0.0-alpha06：替代每属性 new Gson()）。 */
+@PublishedApi
+internal val SHARED_GSON: Gson by lazy { Gson() }
+
 inline fun <reified T> SharedPreferences.gson(defaultValue: T, key: String? = null) =
         object : ReadWriteProperty<Any, T> {
-            private val gson = Gson()
 
             override fun getValue(thisRef: Any, property: KProperty<*>): T {
 
-                val s = requireNotNull(getString(key ?: property.name, ""))
+                val s = getString(key ?: property.name, "") ?: ""
 
-                return if (s.isBlank()) defaultValue else gson.fromJson(s, T::class.java)
+                return if (s.isBlank()) defaultValue else SHARED_GSON.fromJson(s, T::class.java)
             }
 
             override fun setValue(thisRef: Any, property: KProperty<*>, value: T) =
-                    edit().putString(key ?: property.name, gson.toJson(value)).apply()
+                    edit().putString(key ?: property.name, SHARED_GSON.toJson(value)).apply()
         }
 
 inline fun <reified T> SharedPreferences.gsonList(key: String? = null) =
         object : ReadWriteProperty<Any, List<T>> {
 
-            private val gson = Gson()
-
             override fun getValue(thisRef: Any, property: KProperty<*>): List<T> {
 
-                val s = requireNotNull(getString(key ?: property.name, ""))
+                val s = getString(key ?: property.name, "") ?: ""
 
-                return if (s.isBlank()) emptyList() else gson.fromJson<List<T>>(s, object : TypeToken<List<T>>() {}.type)
+                return if (s.isBlank()) emptyList() else SHARED_GSON.fromJson<List<T>>(s, object : TypeToken<List<T>>() {}.type)
             }
 
             override fun setValue(thisRef: Any, property: KProperty<*>, value: List<T>) =
-                    edit().putString(key ?: property.name, gson.toJson(value)).apply()
+                    edit().putString(key ?: property.name, SHARED_GSON.toJson(value)).apply()
         }

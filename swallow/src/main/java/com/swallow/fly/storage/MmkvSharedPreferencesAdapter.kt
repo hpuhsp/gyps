@@ -31,12 +31,22 @@ class MmkvSharedPreferencesAdapter @JvmOverloads constructor(
         if (safeContains(MIGRATION_FLAG)) return
         try {
             val legacyAll = legacySp.all
-            legacyAll.forEach { (key, value) -> writeToBackend(key, value) }
-
-            // 回读校验：逐键比对，全部一致才认这次迁移完成
+            // 3.0.0-alpha06：快速空判断，避免无旧数据时仍走逐键回读校验
+            if (legacyAll.isEmpty()) {
+                backend.putBoolean(MIGRATION_FLAG, true)
+                return
+            }
+            // 单键写入失败不阻断其余键；所有 key 回读一致才写迁移完成标记
+            legacyAll.forEach { (key, value) ->
+                try {
+                    writeToBackend(key, value)
+                } catch (_: Exception) {
+                    // 单键失败：保持未迁移标记，下次启动重试
+                }
+            }
             val verified = legacyAll.all { (key, value) -> backendMatches(key, value) }
             if (verified) backend.putBoolean(MIGRATION_FLAG, true)
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
             // 迁移失败不阻断启动：读路径会自动回落 legacySp
         }
     }
@@ -52,7 +62,7 @@ class MmkvSharedPreferencesAdapter @JvmOverloads constructor(
             is Set<*> -> backend.getStringSet(key, emptySet()) == value
             else -> true
         }
-    } catch (_: Throwable) {
+    } catch (_: Exception) {
         false
     }
 
@@ -73,7 +83,7 @@ class MmkvSharedPreferencesAdapter @JvmOverloads constructor(
 
     private fun safeContains(key: String): Boolean = try {
         backend.contains(key)
-    } catch (_: Throwable) {
+    } catch (_: Exception) {
         false
     }
 
@@ -85,7 +95,7 @@ class MmkvSharedPreferencesAdapter @JvmOverloads constructor(
                 if (key == MIGRATION_FLAG) return@forEach
                 result[key] = readValue(key, legacyAll[key])
             }
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
             // 后端不可用时退回纯 SP 视图
         }
         legacyAll.forEach { (k, v) -> if (!result.containsKey(k)) result[k] = v }
@@ -229,37 +239,37 @@ class MmkvSharedPreferencesAdapter @JvmOverloads constructor(
                     backend.clear()
                     // backend.clear() 会连迁移标记一起清掉，立刻补回，避免下次启动重新导入陈旧 XML 覆盖新值
                     backend.putBoolean(MIGRATION_FLAG, true)
-                } catch (_: Throwable) {
+                } catch (_: Exception) {
                     // backend 不可用：旧 SP 镜像仍然落盘，回滚路径可用
                 }
             }
             snapshotOps.forEach { (key, value) ->
                 try {
                     applyToLegacy(legacyEditor, key, value)
-                } catch (_: Throwable) {
+                } catch (_: Exception) {
                     // 单键镜像失败不影响其它键
                 }
                 try {
                     writeToBackend(key, value)
-                } catch (_: Throwable) {
+                } catch (_: Exception) {
                     // 单键 backend 失败不影响后续键
                 }
             }
             snapshotRemovals.forEach { key ->
                 try {
                     legacyEditor.remove(key)
-                } catch (_: Throwable) {
+                } catch (_: Exception) {
                     // 同上
                 }
                 try {
                     backend.remove(key)
-                } catch (_: Throwable) {
+                } catch (_: Exception) {
                     // 同上
                 }
             }
             try {
                 legacyEditor.apply()
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
                 // 旧 SP 落盘失败也不能让调用方崩
             }
         }

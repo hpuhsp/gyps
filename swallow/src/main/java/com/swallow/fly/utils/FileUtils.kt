@@ -421,7 +421,7 @@ object FileUtils {
 
                 val id = DocumentsContract.getDocumentId(uri)
                 val contentUri = ContentUris.withAppendedId(
-                    Uri.parse("content://downloads/public_downloads"), java.lang.Long.valueOf(id)!!
+                    Uri.parse("content://downloads/public_downloads"), id.toLong()
                 )
 
                 return getDataColumn(context, contentUri, null, null)
@@ -482,10 +482,12 @@ object FileUtils {
         var outputChannel: FileChannel? = null
         var inputChannel: FileChannel? = null
         try {
-            inputChannel = FileInputStream(File(pathFrom)).channel
-            outputChannel = FileOutputStream(File(pathTo)).channel
-            inputChannel!!.transferTo(0, inputChannel.size(), outputChannel)
-            inputChannel.close()
+            val input = FileInputStream(File(pathFrom)).channel
+            inputChannel = input
+            val output = FileOutputStream(File(pathTo)).channel
+            outputChannel = output
+            input.transferTo(0, input.size(), output)
+            input.close()
         } finally {
             if (inputChannel != null) inputChannel.close()
             if (outputChannel != null) outputChannel.close()
@@ -507,10 +509,12 @@ object FileUtils {
         var outputChannel: FileChannel? = null
         var inputChannel: FileChannel? = null
         try {
-            inputChannel = FileInputStream(File(pathFrom)).channel
-            outputChannel = FileOutputStream(File(pathTo)).channel
-            inputChannel!!.transferTo(0, inputChannel.size(), outputChannel)
-            inputChannel.close()
+            val input = FileInputStream(File(pathFrom)).channel
+            inputChannel = input
+            val output = FileOutputStream(File(pathTo)).channel
+            outputChannel = output
+            input.transferTo(0, input.size(), output)
+            input.close()
         } finally {
             if (inputChannel != null) inputChannel.close()
             if (outputChannel != null) outputChannel.close()

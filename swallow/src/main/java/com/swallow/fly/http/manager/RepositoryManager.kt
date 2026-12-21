@@ -27,11 +27,14 @@ class RepositoryManager @Inject constructor(
     }
 
     override fun <T> obtainCacheService(cache: Class<T>): T {
-        TODO("Not yet implemented")
+        // 3.0.0-alpha06：显式语义，避免 TODO() 抛出含义不明的 NotImplementedError
+        throw UnsupportedOperationException(
+            "RepositoryManager.obtainCacheService 尚未实现：请使用具体缓存方案（Room / Retrofit / MMKV 等）"
+        )
     }
 
     override fun clearAllCache() {
-        // 暂时未做处理
+        // 3.0.0-alpha06：当前 RepositoryManager 不持有内存/磁盘缓存，空实现保留以兼容旧接口调用方
     }
 
     /**

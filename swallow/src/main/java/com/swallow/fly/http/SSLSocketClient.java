@@ -26,15 +26,27 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
 /**
- * @Description:
+ * @Description: 信任全部证书的 SSL 工具（历史遗留，**仅保留 ABI 兼容，禁止在生产使用**）。
  * @Author: Hsp
  * @Email: 1101121039@qq.com
  * @CreateTime: 2020/9/16 17:43
- * @UpdateRemark:
+ * @UpdateRemark: 3.0.0-alpha06：标记 @Deprecated 并补充安全警告
+ *
+ * @deprecated **安全警告**：本类的 {@link #getTrustManager()} 接受任意服务端证书，
+ * {@link #getHostnameVerifier()} 对任意主机名返回 true，会关闭 TLS 证书与主机名校验，
+ * 使 HTTPS 连接可被中间人攻击（MITM）。请勿在生产环境使用；使用 OkHttp 默认的
+ * {@code OkHttpClient.Builder().build()} / 系统默认 TrustManager 即可。本类仅因下游
+ * 可能仍引用其静态方法而保留签名，计划在 4.0 移除。
  */
+@Deprecated
 public class SSLSocketClient {
 
-    //获取这个SSLSocketFactory
+    /**
+     * 获取信任全部证书的 SSLSocketFactory。
+     *
+     * @deprecated 禁用 TLS 证书校验，存在 MITM 风险；请使用系统默认 SSLSocketFactory。
+     */
+    @Deprecated
     public static javax.net.ssl.SSLSocketFactory getSSLSocketFactory() {
         try {
             SSLContext sslContext = SSLContext.getInstance("SSL");
@@ -51,7 +63,12 @@ public class SSLSocketClient {
         return trustAllCerts;
     }
 
-    //获取HostnameVerifier
+    /**
+     * 获取信任全部证书的 HostnameVerifier。
+     *
+     * @deprecated 恒返回 true，关闭主机名校验，存在 MITM 风险；请移除自定义 HostnameVerifier。
+     */
+    @Deprecated
     public static HostnameVerifier getHostnameVerifier() {
         HostnameVerifier hostnameVerifier = new HostnameVerifier() {
             @Override
@@ -62,6 +79,12 @@ public class SSLSocketClient {
         return hostnameVerifier;
     }
 
+    /**
+     * 获取信任全部证书的 TrustManager。
+     *
+     * @deprecated 信任任意证书（含自签名/过期/劫持证书），仅兼容历史调用保留。
+     */
+    @Deprecated
     public static X509TrustManager getTrustManager() {
         return new MyTrustManager();
     }

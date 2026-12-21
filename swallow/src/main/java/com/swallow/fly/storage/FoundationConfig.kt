@@ -43,6 +43,13 @@ object FoundationConfig {
             com.swallow.fly.base.app.config.FoundationConfig.migrateFromSp = value
         }
 
+    /** MMKV 多进程模式开关（3.0.0-alpha06 新增，默认 false = SINGLE_PROCESS_MODE 保兼容）。 */
+    var multiProcess: Boolean
+        get() = com.swallow.fly.base.app.config.FoundationConfig.kvMultiProcess
+        set(value) {
+            com.swallow.fly.base.app.config.FoundationConfig.kvMultiProcess = value
+        }
+
     /** DSL 式配置（兼容旧写法）；宿主可在 Application 初始化时覆盖。 */
     fun configure(block: Builder.() -> Unit) {
         Builder().apply(block).applyTo()
@@ -51,14 +58,18 @@ object FoundationConfig {
     class Builder {
         private var backend: KvBackend = kvBackend
         private var migrate: Boolean = migrateFromSp
+        private var multiProcess: Boolean = this@FoundationConfig.multiProcess
 
         fun kvBackend(value: KvBackend) = apply { backend = value }
 
         fun migrateFromSp(value: Boolean) = apply { migrate = value }
 
+        fun multiProcess(value: Boolean) = apply { multiProcess = value }
+
         internal fun applyTo() {
             kvBackend = backend
             migrateFromSp = migrate
+            this@FoundationConfig.multiProcess = multiProcess
         }
     }
 }

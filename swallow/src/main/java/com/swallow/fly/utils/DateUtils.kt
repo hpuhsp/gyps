@@ -10,7 +10,7 @@ import java.util.*
  * @Author:   Hsp
  * @Email:    1101121039@qq.com
  * @CreateTime:     2020/8/31 15:07
- * @UpdateRemark:   更新说明：
+ * @UpdateRemark:   3.0.0-alpha06：SimpleDateFormat 改用 ThreadLocal 复用，保障线程安全
  */
 object DateUtils {
     private const val DEFAULT_DATE_FORMAT = "yyyy-MM-dd"
@@ -19,6 +19,21 @@ object DateUtils {
     private const val DEFAULT_YEAR_MONTH = "yyyy-MM"
     const val PATTERN_E = "yyyy-MM-dd"
     private const val PATTERN_N = "HH:mm:ss"
+
+    /**
+     * 每线程独立的 SimpleDateFormat 缓存（按 locale+pattern 复用），避免跨线程共享。
+     */
+    private val dateFormatCache: ThreadLocal<MutableMap<String, SimpleDateFormat>> =
+        ThreadLocal.withInitial { HashMap() }
+
+    private fun formatter(pattern: String?, locale: Locale = Locale.getDefault()): SimpleDateFormat {
+        val key = "${locale.language}_${locale.country}_${locale.variant}|$pattern"
+        val map = dateFormatCache.get() ?: HashMap<String, SimpleDateFormat>().also {
+            dateFormatCache.set(it)
+        }
+        return map.getOrPut(key) { SimpleDateFormat(pattern, locale) }
+    }
+
     /**
      * 日期字符串转时间戳
      *
@@ -27,7 +42,7 @@ object DateUtils {
      * @throws ParseException
      */
     fun dateToStamp(dateStr: String): Long {
-        val format = SimpleDateFormat(DEFAULT_DATE_FORMAT, Locale.getDefault())
+        val format = formatter(DEFAULT_DATE_FORMAT, Locale.getDefault())
         try {
             return format.parse(dateStr).time
         } catch (e: ParseException) {
@@ -44,10 +59,7 @@ object DateUtils {
      */
     fun getDateFromStamp(timeMill: Long): String {
         val d = Date(timeMill)
-        val format = SimpleDateFormat(
-            DEFAULT_DATE_FORMAT, Locale.CHINA
-        )
-        return format.format(d)
+        return formatter(DEFAULT_DATE_FORMAT, Locale.CHINA).format(d)
     }
 
     /**
@@ -58,10 +70,7 @@ object DateUtils {
      */
     fun getCnDateFromStamp(timeMill: Long): String {
         val d = Date(timeMill)
-        val format = SimpleDateFormat(
-            CHINA_DATE_FORMAT, Locale.CHINA
-        )
-        return format.format(d)
+        return formatter(CHINA_DATE_FORMAT, Locale.CHINA).format(d)
     }
 
     /**
@@ -72,10 +81,7 @@ object DateUtils {
      */
     fun getDateMillisFromStamp(timeMill: Long): String {
         val d = Date(timeMill)
-        val format = SimpleDateFormat(
-            DEFAULT_DATETIME_FORMAT, Locale.CHINA
-        )
-        return format.format(d)
+        return formatter(DEFAULT_DATETIME_FORMAT, Locale.CHINA).format(d)
     }
 
     /**
@@ -90,29 +96,22 @@ object DateUtils {
 
     fun getCurrentMonth(): String {
         val now = Calendar.getInstance()
-        val sdf = SimpleDateFormat(DEFAULT_YEAR_MONTH)
-        return sdf.format(now.timeInMillis)
+        return formatter(DEFAULT_YEAR_MONTH).format(now.timeInMillis)
     }
 
     fun getCurrentDate(): String? {
         val now = Calendar.getInstance()
-        val sdf = SimpleDateFormat(PATTERN_E)
-        return sdf.format(now.timeInMillis)
+        return formatter(PATTERN_E).format(now.timeInMillis)
     }
 
     fun getCurrentTime(): String? {
         val now = Calendar.getInstance()
-        val sdf = SimpleDateFormat(PATTERN_N)
-        return sdf.format(now.timeInMillis)
+        return formatter(PATTERN_N).format(now.timeInMillis)
     }
 
-    fun getCurrentTime2():String?{
-        val currentDate=Date()
-        val sdf=SimpleDateFormat(DEFAULT_DATETIME_FORMAT)
-        return sdf.format(currentDate)
+    fun getCurrentTime2(): String? {
+        return formatter(DEFAULT_DATETIME_FORMAT).format(Date())
     }
-
-//    val sdf = SimpleDateFormat("dd/M/yyyy hh:mm:ss") val currentDate = sdf.format(Date()) System.out.println(" C DATE is "+currentDate)
 
     /**
      * 根据时间字符串  得到 时间戳
@@ -124,7 +123,7 @@ object DateUtils {
      */
     fun parseDate(time: String?, pattern: String?): Long {
         return try {
-            val simpleDateFormat = SimpleDateFormat(pattern)
+            val simpleDateFormat = formatter(pattern ?: DEFAULT_DATE_FORMAT)
             if (TextUtils.isEmpty(time)) {
                 System.currentTimeMillis()
             } else simpleDateFormat.parse(time).time
@@ -164,8 +163,7 @@ object DateUtils {
         if (format == null || format.isEmpty()) {
             format = "yyyy-MM-dd HH:mm:ss"
         }
-        val sdf = SimpleDateFormat(format)
-        return sdf.format(Date(java.lang.Long.valueOf(seconds + "000")))
+        return formatter(format).format(Date(java.lang.Long.valueOf(seconds + "000")))
     }//获取下个月开始日期
 
     /**
@@ -181,12 +179,14 @@ object DateUtils {
             calendar[Calendar.DAY_OF_MONTH] = 1
             return getDateFormat(calendar.time, DEFAULT_DATE_FORMAT)
         }
-    fun  getFirstDayofNextMonth():String {
-        val  calendar=Calendar.getInstance()
-        calendar.add(Calendar.MONTH,1)
-        calendar[Calendar.DAY_OF_MONTH]=1
+
+    fun getFirstDayofNextMonth(): String {
+        val calendar = Calendar.getInstance()
+        calendar.add(Calendar.MONTH, 1)
+        calendar[Calendar.DAY_OF_MONTH] = 1
         return getDateFormat(calendar.time, DEFAULT_DATE_FORMAT)
     }
+
     /**
      * YY-MM-dd
      *
@@ -195,10 +195,7 @@ object DateUtils {
      */
     fun getDateFromStampE(timeMill: Long): String {
         val d = Date(timeMill)
-        val format = SimpleDateFormat(
-            PATTERN_E, Locale.CHINA
-        )
-        return format.format(d)
+        return formatter(PATTERN_E, Locale.CHINA).format(d)
     }
 
     /**
@@ -211,7 +208,6 @@ object DateUtils {
      * @return
      */
     fun getDateFormat(date: Date?, pattern: String?): String {
-        val sdf = SimpleDateFormat(pattern)
-        return sdf.format(date)
+        return formatter(pattern ?: DEFAULT_DATE_FORMAT).format(date)
     }
 }

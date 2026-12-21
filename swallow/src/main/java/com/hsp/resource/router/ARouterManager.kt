@@ -10,6 +10,7 @@ import androidx.fragment.app.FragmentManager
 import com.swallow.fly.base.app.config.FoundationConfig
 import com.therouter.TheRouter
 import com.therouter.router.Navigator
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * @Description: 路由门面。Phase 2 起底层实现由 ARouter 切换为 TheRouter 1.4.0-rc1，
@@ -21,6 +22,9 @@ import com.therouter.router.Navigator
  * @UpdateRemark:   Phase 2：ARouter → TheRouter（KSP，零 kapt）
  */
 object ARouterManager {
+    /** 3.0.0-alpha06：process 级幂等保护，防止重复 init / 重复注册 ActivityLifecycleCallbacks。 */
+    private val initialized = AtomicBoolean(false)
+
     /**
      * 可配置模块初始化操作。
      *
@@ -36,6 +40,7 @@ object ARouterManager {
      * 显式指定 debug 开关的初始化重载（新增，3.0.0-alpha03）。
      */
     fun init(app: Application, debug: Boolean) {
+        if (!initialized.compareAndSet(false, true)) return
         TheRouter.isDebug = debug
         TheRouter.init(app)
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {

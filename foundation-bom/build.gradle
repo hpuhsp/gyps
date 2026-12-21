@@ -9,14 +9,14 @@ plugins {
  * 只装 constraints，不含任何代码/资源/包名，因此不会影响 com.swallow.fly 的 namespace 与 R 归属。
  *
  * 下游用法：
- *   implementation(platform("io.github.hpuhsp:foundation-bom:3.0.0-alpha05"))
+ *   implementation(platform("io.github.hpuhsp:foundation-bom:3.0.0-alpha06"))
  *   implementation("io.github.hpuhsp:dream-whale")            // 无版本号
  *   implementation("io.github.hpuhsp:foundation-contracts")   // 纯 Kotlin 契约（swallow 已重导出）
  *   implementation("io.github.hpuhsp:foundation-legacy-compat") // 可选兼容桥（swallow 已重导出）
  *   implementation("com.walle.mobile:base")                   // 无版本号
  */
 group = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
-version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha05')
+version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha06')
 
 // 本地联调阶段（publishToMavenLocal）不执行签名：不读取、不依赖任何签名材料（与 swallow 一致）
 tasks.withType(org.gradle.plugins.signing.Sign).configureEach {
@@ -30,9 +30,9 @@ javaPlatform {
 dependencies {
     constraints {
         //========================= 双核 + 契约 =========================//
-        api 'io.github.hpuhsp:dream-whale:3.0.0-alpha05'
-        api 'io.github.hpuhsp:foundation-contracts:3.0.0-alpha05'
-        api 'io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha05'
+        api 'io.github.hpuhsp:dream-whale:3.0.0-alpha06'
+        api 'io.github.hpuhsp:foundation-contracts:3.0.0-alpha06'
+        api 'io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha06'
         api 'com.walle.mobile:base:3.0.0-alpha03'
         api 'androidx.startup:startup-runtime:1.1.1'
 

@@ -173,7 +173,7 @@ class PagingRequestHelper
             }
         }
         if (report != null) {
-            dispatchReport(report!!)
+            dispatchReport(report)
         }
         val wrapper = RequestWrapper(request, this, type)
         wrapper.run()
@@ -222,7 +222,7 @@ class PagingRequestHelper
             }
         }
         if (report != null) {
-            dispatchReport(report!!)
+            dispatchReport(report)
         }
     }
 

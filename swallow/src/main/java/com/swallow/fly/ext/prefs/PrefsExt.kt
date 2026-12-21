@@ -20,7 +20,7 @@ private inline fun <T> SharedPreferences.delegate(
 ): ReadWriteProperty<Any, T> =
     object : ReadWriteProperty<Any, T> {
         override fun getValue(thisRef: Any, property: KProperty<*>): T =
-            getter(key ?: property.name, defaultValue)!!
+            getter(key ?: property.name, defaultValue)
 
         override fun setValue(thisRef: Any, property: KProperty<*>, value: T) =
             edit().setter(key ?: property.name, value).apply()

@@ -12,7 +12,7 @@ import javax.inject.Singleton
  * @Author:   Hsp
  * @Email:    1101121039@qq.com
  * @CreateTime:     2021/3/19 17:38
- * @UpdateRemark:   更新说明：
+ * @UpdateRemark:   3.0.0-alpha06：消除 !!、同步方法标记 @Deprecated（保留 ABI），推荐 suspend 版本
  */
 @Singleton
 class AppDataBaseManager @Inject constructor(val database: AppDataBase) {
@@ -24,10 +24,12 @@ class AppDataBaseManager @Inject constructor(val database: AppDataBase) {
      * @param key
      * @param jsonData
      */
+    @Deprecated("3.0.0-alpha06：同步方法将在 4.0 移除，请使用 suspend saveSuspend(...)")
     fun save(cacheId: Int, key: String, jsonData: String) {
         repository.insert(AppCacheEntity(cacheId, key, jsonData, System.currentTimeMillis()))
     }
 
+    @Deprecated("3.0.0-alpha06：同步方法将在 4.0 移除，请使用 suspend saveSuspend(...)")
     fun save(cacheId: Int, key: String, item: Any): Long {
         return repository.insert(
             AppCacheEntity(
@@ -39,16 +41,15 @@ class AppDataBaseManager @Inject constructor(val database: AppDataBase) {
         )
     }
 
+    @Deprecated("3.0.0-alpha06：同步方法将在 4.0 移除，请使用 suspend getSuspend(...)")
     fun get(key: String): String {
         return repository.loadCacheSync(key)?.jsonData ?: ""
     }
 
+    @Deprecated("3.0.0-alpha06：同步方法将在 4.0 移除，请使用 suspend getSuspend(...)")
     fun <T> get(key: String, classOfT: Class<T>): T? {
-        val entity = repository.loadCacheSync(key)
-        return if (!entity?.jsonData.isNullOrEmpty()) toObject(
-            entity?.jsonData!!,
-            classOfT
-        ) else null
+        val json = repository.loadCacheSync(key)?.jsonData
+        return if (!json.isNullOrEmpty()) toObject(json, classOfT) else null
     }
 
     /**
@@ -56,6 +57,7 @@ class AppDataBaseManager @Inject constructor(val database: AppDataBase) {
      *
      * @param key
      */
+    @Deprecated("3.0.0-alpha06：同步方法将在 4.0 移除，请使用 suspend deleteSuspend(...)")
     fun delete(key: String) {
         val cacheEntity = repository.loadCacheSync(key)
         if (cacheEntity != null) {
@@ -88,8 +90,8 @@ class AppDataBaseManager @Inject constructor(val database: AppDataBase) {
     }
 
     suspend fun <T> getSuspend(key: String, classOfT: Class<T>): T? {
-        val entity = repository.loadCacheSuspend(key)
-        return if (!entity?.jsonData.isNullOrEmpty()) toObject(entity!!.jsonData, classOfT) else null
+        val json = repository.loadCacheSuspend(key)?.jsonData
+        return if (!json.isNullOrEmpty()) toObject(json, classOfT) else null
     }
 
     suspend fun deleteSuspend(key: String) {

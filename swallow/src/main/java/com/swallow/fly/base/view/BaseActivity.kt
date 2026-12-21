@@ -313,8 +313,17 @@ abstract class BaseActivity<VM : BaseViewModel, VB : ViewBinding> : AppCompatAct
         if (useEventBus()) {
             EventBus.getDefault().unregister(this)
         }
-        loadingDialog.dismiss()
+        dismissLoadingDialogSafely()
         _binding = null
+    }
+
+    /**
+     * 安全关闭进度框：`loadingDialog` 是 lateinit，异常路径下可能未初始化（3.0.0-alpha06 与 BaseFragment 对齐）。
+     */
+    private fun dismissLoadingDialogSafely() {
+        if (::loadingDialog.isInitialized) {
+            loadingDialog.dismiss()
+        }
     }
 
 /*======================================UI相关====================================================*/

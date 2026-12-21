@@ -116,7 +116,8 @@ abstract class BaseFragment<VM : BaseViewModel, VB : ViewBinding> : Fragment(), 
      * 用 `FragmentLiveDataObserve` 压制告警是掩盖问题——这里直接把根因去掉，不再需要 @SuppressLint）。
      */
     private fun initBaseActionEvent() {
-        mViewModel!!.pageStateEvent.observe(viewLifecycleOwner, Observer {
+        val viewModel = mViewModel ?: return
+        viewModel.pageStateEvent.observe(viewLifecycleOwner, Observer {
             when (it.event) {
                 EventArgs.SHOW_LOADING -> showLoading(getString(it.message), it.cancelEnable)
                 EventArgs.DO_NOTHING, EventArgs.HIDE_DIALOG -> hideDialog()

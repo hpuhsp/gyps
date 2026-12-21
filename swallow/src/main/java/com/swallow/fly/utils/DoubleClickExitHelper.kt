@@ -37,10 +37,8 @@ class DoubleClickExitHelper {
             return false
         }
         return if (isOnKeyBacking) {
-            mHandler!!.removeCallbacks(onBackTimeRunnable)
-            if (mBackToast != null) {
-                mBackToast!!.cancel()
-            }
+            mHandler?.removeCallbacks(onBackTimeRunnable)
+            mBackToast?.cancel()
             // SingleTask方式退出
             mActivity?.finish()
             // 暂未实现下面的方式

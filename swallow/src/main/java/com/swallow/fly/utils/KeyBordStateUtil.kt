@@ -12,7 +12,7 @@ import android.view.ViewTreeObserver.OnGlobalLayoutListener
  * @Author:   Hsp
  * @Email:    1101121039@qq.com
  * @CreateTime:     2020/9/2 17:00
- * @UpdateRemark:   更新说明：
+ * @UpdateRemark:   3.0.0-alpha06：消除 !! 强解包
  */
 class KeyBordStateUtil {
     private var listener: OnKeyBordStateListener? = null
@@ -29,8 +29,9 @@ class KeyBordStateUtil {
         OnGlobalLayoutListener { calKeyBordState() }
 
     private fun calKeyBordState() {
+        val root = rootLayout ?: return
         val r = Rect()
-        rootLayout!!.getWindowVisibleDisplayFrame(r)
+        root.getWindowVisibleDisplayFrame(r)
         val visibleHeight = r.height()
         if (mVisibleHeight == 0) {
             mVisibleHeight = visibleHeight
@@ -42,16 +43,13 @@ class KeyBordStateUtil {
         }
         mVisibleHeight = visibleHeight
         val mIsKeyboardShow: Boolean = mVisibleHeight < mFirstVisibleHeight
+        val currentListener = listener
         if (mIsKeyboardShow) {
             //键盘高度
             val keyboardHeight: Int = Math.abs(mVisibleHeight - mFirstVisibleHeight)
-            if (listener != null) {
-                listener!!.onSoftKeyBoardShow(keyboardHeight)
-            }
+            currentListener?.onSoftKeyBoardShow(keyboardHeight)
         } else {
-            if (listener != null) {
-                listener!!.onSoftKeyBoardHide()
-            }
+            currentListener?.onSoftKeyBoardHide()
         }
     }
 
@@ -60,12 +58,12 @@ class KeyBordStateUtil {
     }
 
     fun removeOnKeyBordStateListener() {
-        if (rootLayout != null && mOnGlobalLayoutListener != null) {
-            rootLayout!!.viewTreeObserver.removeOnGlobalLayoutListener(mOnGlobalLayoutListener)
+        val root = rootLayout
+        val layoutListener = mOnGlobalLayoutListener
+        if (root != null && layoutListener != null) {
+            root.viewTreeObserver.removeOnGlobalLayoutListener(layoutListener)
         }
-        if (listener != null) {
-            listener = null
-        }
+        listener = null
     }
 
     interface OnKeyBordStateListener {

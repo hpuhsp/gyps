@@ -1,5 +1,6 @@
 package com.swallow.fly.storage
 
+import com.swallow.fly.base.app.config.FoundationConfig as AppFoundationConfig
 import com.tencent.mmkv.MMKV
 
 /**
@@ -13,7 +14,13 @@ class MmkvKVStore(private val spName: String) : KVStore, KVStoreTypeProbe {
         require(MMKV.getRootDir().isNullOrEmpty().not()) {
             "MMKV 未初始化，请在 Application.attachBaseContext 或 KVStoreFactory.ensureInitialized 中初始化"
         }
-        MMKV.mmkvWithID(spName, MMKV.SINGLE_PROCESS_MODE)
+        // 3.0.0-alpha06：支持配置项切换多进程模式；默认仍为 SINGLE_PROCESS_MODE 保兼容
+        val mode = if (AppFoundationConfig.kvMultiProcess) {
+            MMKV.MULTI_PROCESS_MODE
+        } else {
+            MMKV.SINGLE_PROCESS_MODE
+        }
+        MMKV.mmkvWithID(spName, mode)
     }
 
     override fun getString(key: String, defaultValue: String): String =
@@ -90,7 +97,7 @@ class MmkvKVStore(private val spName: String) : KVStore, KVStoreTypeProbe {
             CODE_STRING_SET -> MmkvSharedPreferencesAdapter.TYPE_STRING_SET
             else -> null
         }
-    } catch (_: Throwable) {
+    } catch (_: Exception) {
         null
     }
 

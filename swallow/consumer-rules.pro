@@ -44,23 +44,6 @@
 -keep class com.swallow.fly.base.** { *; }
 #自定义控件不参与混淆
 -keep class com.swallow.fly.widget.** { *; }
-#保留一个完整的包
--keep  class **.bean.* {
-    *;
-}
-
-#保留一个完整的包
--keep  class **.model.* {
-    *;
-}
--keep  class **.models.* {
-    *;
-}
-
-#保留一个完整的包
--keep  class **.entitys.* {
-    *;
-}
 
 #=======================================三方库混淆配置================================================#
 ############ ViewBinding混淆 ##############
@@ -129,17 +112,6 @@
 -dontwarn okhttp3.internal.platform.ConscryptPlatform
 -dontwarn org.conscrypt.ConscryptHostnameVerifier
 
-############ ARouter ##############
--keep public class com.alibaba.android.arouter.routes.**{*;}
--keep public class com.alibaba.android.arouter.facade.**{*;}
--keep class * implements com.alibaba.android.arouter.facade.template.ISyringe{*;}
-
-# 如果使用了 byType 的方式获取 Service，需添加下面规则，保护接口
--keep interface * implements com.alibaba.android.arouter.facade.template.IProvider
-
-# 如果使用了 单类注入，即不定义接口实现 IProvider，需添加下面规则，保护实现
-# -keep class * implements com.alibaba.android.arouter.facade.template.IProvider
-
 ############ Glide ##############
 -keep public class * implements com.bumptech.glide.module.GlideModule
 -keep public class * extends com.bumptech.glide.module.AppGlideModule
@@ -165,8 +137,7 @@
 -keepattributes *Annotation*
 -keep class sun.misc.Unsafe { *; }
 -keep class com.google.gson.stream.** { *; }
-# Application classes that will be serialized/deserialized over Gson
--keep class com.sunloto.shandong.bean.** { *; }
+# 业务 Gson 模型由下游按需保留（库不内置任何业务包名的全局 -keep）
 
 ############ EasyPermission ##############
 -keepclassmembers class * {
