@@ -26,9 +26,18 @@ abstract class BaseApplication : MultiDexApplication() {
         initMMKV(base)
         if (appDelegate == null) this.appDelegate = AppDelegate(base)
         this.appDelegate?.attachBaseContext(base)
+        // 3.0.0-alpha05（P0-1）：@HiltAndroidApp 生成的 Hilt_MyApplication.onCreate() 会先执行
+        // hiltInternalInject()，再调用 super.onCreate()（即本类 onCreate）。
+        // 因此 ConfigModule.applyOptions + FoundationConfig.install 必须在 attachBaseContext 阶段完成，
+        // 否则宿主 Application 中依赖网络/配置的 @Inject 字段会在注入期抛 IllegalStateException。
+        this.appDelegate?.initGlobalConfig(this)
     }
 
     override fun onCreate() {
+        // 3.0.0-alpha05（P0-1）：幂等保底（attachBaseContext 已安装时为空操作），
+        // 确保 ConfigModule.applyOptions + FoundationConfig.install 位于 super.onCreate() 之前；
+        // AppLifecycle.onCreate(application) 仍在 super.onCreate() 之后执行（appDelegate.onCreate）。
+        appDelegate?.initGlobalConfig(this)
         super.onCreate()
         initLoggerConfig()
         AppManager.getInstance().init(this)

@@ -47,6 +47,7 @@ object AppRoomModule {
     fun provideAppDataBaseManager(
         dataBase: AppDataBase
     ): AppDataBaseManager {
-        return AppDataBaseManager.getInstance(dataBase)
+        // 3.0.0-alpha05（P1）：直接构造，消除 SingletonHolderSingleArg 第二真相源
+        return AppDataBaseManager(dataBase)
     }
 }

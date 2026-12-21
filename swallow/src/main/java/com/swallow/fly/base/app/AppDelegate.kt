@@ -4,9 +4,6 @@ import android.app.Application
 import android.content.Context
 import com.swallow.fly.base.app.parse.ManifestParser
 import com.swallow.fly.base.app.config.GlobalConfigModule
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 /**
@@ -20,6 +17,7 @@ import javax.inject.Singleton
 class AppDelegate(val context: Context) : AppLifecycle {
     private val mAppLifecycleList = ArrayList<AppLifecycle>()
     private var mModules: List<ConfigModule> = ManifestParser(context).parse()
+    private var globalConfigInitialized = false
 
     init {
         //用反射, 将 AndroidManifest.xml 中带有 ModuleConfig 标签的 class 转成对象集合（List<ModuleConfig>）
@@ -35,24 +33,25 @@ class AppDelegate(val context: Context) : AppLifecycle {
         }
     }
 
+    /**
+     * 3.0.0-alpha05（P0-1）：预安装 FoundationConfig（ConfigModule.applyOptions + FoundationConfig.install）。
+     *
+     * 由 BaseApplication 在 `super.onCreate()` / Hilt `hiltInternalInject()` 之前调用；
+     * 幂等：重复调用不会重复执行 applyOptions。
+     */
+    fun initGlobalConfig(application: Application) {
+        if (globalConfigInitialized) return
+        getGlobalConfigModule(application, mModules)
+        globalConfigInitialized = true
+    }
+
     override fun onCreate(application: Application) {
-        // 网络库全局配置
-        DaggerAppComponent
-            .builder()
-            .application(application)
-            .globalConfigModule(getGlobalConfigModule(application, mModules)) //全局配置
-            .build()
-            .inject(this)
+        // 3.0.0-alpha05（P0-2）：不再构造废弃的 DaggerAppComponent；配置由 initGlobalConfig 完成（幂等）。
+        initGlobalConfig(application)
         // 执行所有模块的初始化步骤
         for (lifecycle in mAppLifecycleList) {
             lifecycle.onCreate(application)
         }
-    }
-
-    @EntryPoint
-    @InstallIn( SingletonComponent::class)
-    interface GlobalConfigModuleEntryPoint {
-        fun initGlobalConfigModule(configModule: GlobalConfigModule)
     }
 
     /**

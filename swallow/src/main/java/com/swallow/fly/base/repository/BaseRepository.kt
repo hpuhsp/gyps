@@ -2,6 +2,7 @@ package com.swallow.fly.base.repository
 
 import com.swallow.fly.http.RetryPolicy
 import com.swallow.fly.http.applyRetryPolicy
+import com.swallow.fly.http.manager.IRepositoryManager
 import com.swallow.fly.http.manager.RepositoryManager
 import com.swallow.fly.http.result.HttpResult
 import kotlinx.coroutines.CancellationException
@@ -64,9 +65,10 @@ abstract class BaseRepository {
     private var injectedHandler: ErrorHandler? = null
 
     /**
-     * 构造器注入的 RepositoryManager（3.0.0-alpha03 推荐路径）。
+     * 构造器注入的 RepositoryManager（3.0.0-alpha03 推荐路径；3.0.0-alpha05 起类型收敛为
+     * [IRepositoryManager] 接口，同时保留原 `RepositoryManager` 构造重载以维持 ABI）。
      */
-    private var injectedManager: RepositoryManager? = null
+    private var injectedManager: IRepositoryManager? = null
 
     /**
      * 生产用无参构造：兼容 3.0.0-alpha02 及之前（依赖 Hilt 字段注入 [repositoryManager]）。
@@ -96,9 +98,20 @@ abstract class BaseRepository {
     }
 
     /**
+     * 3.0.0-alpha05：面向 [IRepositoryManager] 接口的构造注入（Additive，保留 `RepositoryManager`
+     * 重载不破 ABI）。下游可写：
+     * ```
+     * class CommonRepository @Inject constructor(rm: IRepositoryManager) : BaseRepository(rm)
+     * ```
+     */
+    protected constructor(repositoryManager: IRepositoryManager) : this() {
+        injectedManager = repositoryManager
+    }
+
+    /**
      * 全局数据请求处理（字段注入兼容路径，3.0.0-alpha03 起标记为待移除，优先用构造器注入）。
      */
-    @Deprecated("优先使用 @Inject constructor(rm: RepositoryManager) : BaseRepository(rm)；字段注入将在 4.0 移除")
+    @Deprecated("优先使用 @Inject constructor(rm: IRepositoryManager) : BaseRepository(rm)；字段注入将在 4.0 移除")
     @Inject
     lateinit var repositoryManager: RepositoryManager
     // 可拓展配置网络缓存逻辑
@@ -106,7 +119,7 @@ abstract class BaseRepository {
 //    RxCache
 
     /** 取当前可用的 RepositoryManager（构造器注入优先，其次 Hilt 字段注入，都没有则 null）。 */
-    private fun managerOrNull(): RepositoryManager? =
+    private fun managerOrNull(): IRepositoryManager? =
         injectedManager ?: if (::repositoryManager.isInitialized) repositoryManager else null
 
     /**
@@ -115,7 +128,8 @@ abstract class BaseRepository {
      * 默认用构造注入的 `RepositoryManager` 或 Hilt 注入的字段；纯 JVM 单测里覆写它返回假实现即可，
      * 不需要构造 Android `Application`，也不需要 mockito-inline。
      */
-    protected open fun errorHandler(): ErrorHandler? = injectedHandler ?: managerOrNull()
+    protected open fun errorHandler(): ErrorHandler? =
+        injectedHandler ?: (managerOrNull() as? ErrorHandler)
 
     /**
      *=====================================网络基本配置================================================
@@ -123,7 +137,7 @@ abstract class BaseRepository {
     fun <T> obtainService(service: Class<T>): T {
         val manager = managerOrNull()
             ?: throw IllegalStateException(
-                "RepositoryManager 未注入：请使用 @Inject constructor(rm: RepositoryManager) : BaseRepository(rm)，" +
+                "RepositoryManager 未注入：请使用 @Inject constructor(rm: IRepositoryManager) : BaseRepository(rm)，" +
                     "或确保 Hilt 已激活并注入字段（alpha02 兼容路径）"
             )
         return manager.obtainRetrofitService(service)

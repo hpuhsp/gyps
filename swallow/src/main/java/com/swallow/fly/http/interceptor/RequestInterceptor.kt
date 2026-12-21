@@ -24,21 +24,29 @@ import javax.inject.Singleton
  * @UpdateRemark:   更新说明：
  */
 @Singleton
-class RequestInterceptor @Inject constructor() : Interceptor {
+class RequestInterceptor @Inject constructor(
+    handler: GlobalHttpHandler?,
+    printer: FormatPrinter?,
+    level: Level
+) : Interceptor {
 
+    /**
+     * 兼容字段（3.0.0-alpha05）：保留公开 @JvmField 字段以维持 ABI；
+     * Hilt 已改为构造注入（见主构造器），不再对字段做注入。
+     */
     @JvmField
-    @Inject
     @Nullable
-    var mHandler: GlobalHttpHandler? = null
+    var mHandler: GlobalHttpHandler? = handler
 
     @JvmField
-    @Inject
     @Nullable
-    var mPrinter: FormatPrinter? = null
+    var mPrinter: FormatPrinter? = printer
 
     @JvmField
-    @Inject
-    var printLevel: Level = Level.ALL
+    var printLevel: Level = level
+
+    /** 兼容旧的无参构造（3.0.0-alpha05 起 Hilt 走主构造注入）。 */
+    constructor() : this(null, null, Level.ALL)
 
     enum class Level {
         /**
@@ -65,24 +73,29 @@ class RequestInterceptor @Inject constructor() : Interceptor {
     @Throws(IOException::class)
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        // 3.0.0-alpha05（P1）：截取局部快照，消除 `!!` 强解包并保证同一请求内配置一致
+        val handler = mHandler
+        val printer = mPrinter
+        val level = printLevel
         val logRequest =
-            printLevel == Level.ALL || printLevel != Level.NONE && printLevel == Level.REQUEST
+            level == Level.ALL || level != Level.NONE && level == Level.REQUEST
         if (logRequest) {
             //打印请求信息
-            if (request.body != null && isParseable(request.body!!.contentType())) {
-                mPrinter?.printJsonRequest(request, parseParams(request))
+            val requestBody = request.body
+            if (requestBody != null && isParseable(requestBody.contentType())) {
+                printer?.printJsonRequest(request, parseParams(request))
             } else {
-                mPrinter?.printFileRequest(request)
+                printer?.printFileRequest(request)
             }
         }
         val logResponse =
-            printLevel == Level.ALL || printLevel != Level.NONE && printLevel == Level.RESPONSE
+            level == Level.ALL || level != Level.NONE && level == Level.RESPONSE
         val t1 = if (logResponse) System.nanoTime() else 0
         val originalResponse: Response
         originalResponse = try {
             chain.proceed(request)
         } catch (e: Exception) {
-            val response = mHandler?.redirectRequest(chain, request, e)
+            val response = handler?.redirectRequest(chain, request, e)
             if (null != response) {
                 return response
             } else {
@@ -107,22 +120,22 @@ class RequestInterceptor @Inject constructor() : Interceptor {
             val message = originalResponse.message
             val url = originalResponse.request.url.toString()
             if (responseBody != null && isParseable(responseBody.contentType())) {
-                mPrinter?.printJsonResponse(
+                printer?.printJsonResponse(
                     TimeUnit.NANOSECONDS.toMillis(t2 - t1), isSuccessful,
                     code, header, responseBody.contentType(), bodyString, segmentList, message, url
                 )
             } else {
-                mPrinter?.printFileResponse(
+                printer?.printFileResponse(
                     TimeUnit.NANOSECONDS.toMillis(t2 - t1),
                     isSuccessful, code, header, segmentList, message, url
                 )
             }
         }
-        return if (mHandler != null) mHandler!!.onHttpResultResponse(
+        return handler?.onHttpResultResponse(
             bodyString,
             chain,
             originalResponse
-        ) else originalResponse
+        ) ?: originalResponse
     }
 
     /**

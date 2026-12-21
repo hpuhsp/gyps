@@ -2,6 +2,7 @@ package com.swallow.fly.http
 
 import android.content.Context
 import com.swallow.fly.http.interceptor.GlobalHttpHandler
+import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
@@ -15,7 +16,8 @@ import javax.inject.Inject
  * @CreateTime:     2020/8/29 14:46
  * @UpdateRemark:   更新说明：
  */
-class GlobalHttpHandlerImpl @Inject constructor(val context: Context) :
+// 3.0.0-alpha05（P0-4）：构造器补 @ApplicationContext，修复下游直接注入时 MissingBinding
+class GlobalHttpHandlerImpl @Inject constructor(@ApplicationContext val context: Context) :
     GlobalHttpHandler {
 
     /**

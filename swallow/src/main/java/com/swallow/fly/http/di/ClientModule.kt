@@ -83,7 +83,6 @@ object ClientModule {
             .readTimeout(cfg?.readTimeoutMs ?: DEFAULT_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .writeTimeout(cfg?.writeTimeoutMs ?: DEFAULT_WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .callTimeout(cfg?.callTimeoutMs ?: DEFAULT_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        RetrofitUrlManager.getInstance().with(builder)
         if (handler != null)
             builder.addInterceptor(object : Interceptor {
                 @Throws(IOException::class)
@@ -102,13 +101,12 @@ object ClientModule {
             .build()
     }
     
-    @Singleton
+    // 3.0.0-alpha05（P1）：可变 Builder 不得做 @Singleton，避免多处注入共享同一实例互相污染
     @Provides
     fun provideRetrofitBuilder(): Retrofit.Builder {
         return Retrofit.Builder()
     }
     
-    @Singleton
     @Provides
     fun provideClientBuilder(): OkHttpClient.Builder {
         return OkHttpClient.Builder()
