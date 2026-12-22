@@ -183,7 +183,9 @@ class PermissionRequester internal constructor(
     }
 
     private fun enqueue(request: Request) {
+        if (request.cancelled) return
         val shouldLaunchNow = synchronized(lock) {
+            if (request.cancelled) return
             if (active == null) {
                 active = request
                 true

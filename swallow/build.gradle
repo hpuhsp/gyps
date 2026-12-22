@@ -260,5 +260,7 @@ afterEvaluate {
         if (pomTask != null) {
             dependsOn pomTask
         }
+        // 3.0.0-alpha09：Wave9PurifyContractTest 需要读取实际生成的 foundation-bom POM 校验无内网坐标
+        dependsOn ':foundation-bom:generatePomFileForBomPublication'
     }
 }

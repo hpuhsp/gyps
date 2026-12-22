@@ -5,7 +5,7 @@ plugins {
 }
 
 group = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
-version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha08')
+version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha09')
 
 android {
     namespace 'com.swallow.fly.legacy.compat'
@@ -83,7 +83,7 @@ afterEvaluate {
                 from components.release
                 groupId = gpf('GROUP', 'io.github.hpuhsp')
                 artifactId = 'foundation-legacy-compat'
-                version = gpf('VERSION_NAME', '3.0.0-alpha08')
+                version = gpf('VERSION_NAME', '3.0.0-alpha09')
 
                 artifact javadocJarTask
 

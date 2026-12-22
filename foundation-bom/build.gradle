@@ -5,18 +5,18 @@ plugins {
 }
 
 /**
- * Phase 3 foundation-bom：双核（dream-whale + com.walle.mobile:base）与基础设施依赖的唯一版本约束入口。
+ * Phase 3 foundation-bom：gyps 双独立坐标（dream-whale + foundation-legacy-compat）与基础设施依赖的唯一版本约束入口。
+ * 公网 BOM 只约束 gyps 自身坐标与公网三方基础设施，不包含任何公司内网私有坐标。
  * 只装 constraints，不含任何代码/资源/包名，因此不会影响 com.swallow.fly 的 namespace 与 R 归属。
  *
  * 下游用法：
- *   implementation(platform("io.github.hpuhsp:foundation-bom:3.0.0-alpha08"))
+ *   implementation(platform("io.github.hpuhsp:foundation-bom:3.0.0-alpha09"))
  *   implementation("io.github.hpuhsp:dream-whale")            // 无版本号
  *   implementation("io.github.hpuhsp:foundation-contracts")   // 纯 Kotlin 契约（swallow 已重导出）
- *   // 老项目额外显式声明：implementation("io.github.hpuhsp:foundation-legacy-compat")（3.0.0-alpha08 双独立坐标）
- *   implementation("com.walle.mobile:base")                   // 无版本号
+ *   // 老项目额外显式声明：implementation("io.github.hpuhsp:foundation-legacy-compat")（双独立坐标）
  */
 group = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
-version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha08')
+version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha09')
 
 // 本地联调阶段（publishToMavenLocal）不执行签名：不读取、不依赖任何签名材料（与 swallow 一致）
 tasks.withType(org.gradle.plugins.signing.Sign).configureEach {
@@ -30,10 +30,9 @@ javaPlatform {
 dependencies {
     constraints {
         //========================= 双核 + 契约 =========================//
-        api 'io.github.hpuhsp:dream-whale:3.0.0-alpha08'
-        api 'io.github.hpuhsp:foundation-contracts:3.0.0-alpha08'
-        api 'io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha08'
-        api 'com.walle.mobile:base:3.0.0-alpha03'
+        api 'io.github.hpuhsp:dream-whale:3.0.0-alpha09'
+        api 'io.github.hpuhsp:foundation-contracts:3.0.0-alpha09'
+        api 'io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha09'
         api 'androidx.startup:startup-runtime:1.1.1'
 
         //========================= 网络 =========================//
@@ -68,7 +67,7 @@ publishing {
             pom {
                 name = providers.gradleProperty('POM_BOM_NAME').getOrElse('Foundation BOM')
                 description = providers.gradleProperty('POM_BOM_DESCRIPTION')
-                        .getOrElse('Endurance LoopForge foundation BOM: dream-whale + com.walle.mobile:base + infra versions')
+                        .getOrElse('Endurance LoopForge foundation BOM: dream-whale + infra versions')
                 url = providers.gradleProperty('POM_URL').getOrElse('https://github.com/hpuhsp/Gyps/')
                 inceptionYear = providers.gradleProperty('POM_INCEPTION_YEAR').getOrElse('2025')
                 licenses {

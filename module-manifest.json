@@ -8,8 +8,8 @@
     "io.github.hpuhsp:foundation-legacy-compat",
     "io.github.hpuhsp:foundation-bom"
   ],
-  "version": "3.0.0-alpha08",
-  "branch": "feat/wave8-clean-split-3.0.0-alpha08",
+  "version": "3.0.0-alpha09",
+  "branch": "feat/wave9-purify-3.0.0-alpha09",
   "toolchain": {
     "gradle": "9.6.0",
     "agp": "9.5.3",
@@ -85,7 +85,7 @@
       "namespace": "com.swallow.fly.legacy.compat",
       "type": "library",
       "artifact": "io.github.hpuhsp:foundation-legacy-compat",
-      "purpose": "兼容桥：承接从 swallow api 收窄出来的过渡依赖（eventbus/easypermissions/utilcodex/room/glide/retrofit/mmkv 等），保证下游零割裂升级",
+      "purpose": "兼容桥：仅保留 5 项老库 + immersionbar + 14 个老基类，保包名承接，保证老项目显式双坐标零源码改动",
       "build": "./gradlew :foundation-legacy-compat:assembleRelease",
       "published": true
     },
@@ -93,7 +93,7 @@
       "path": "foundation-bom",
       "type": "java-platform",
       "artifact": "io.github.hpuhsp:foundation-bom",
-      "purpose": "双核与基础设施版本唯一约束入口（只装 constraints，不含代码/资源）",
+      "purpose": "gyps 双独立坐标与公网基础设施版本唯一约束入口（只装 constraints，不含代码/资源，不含任何公司内网私有坐标）",
       "build": "./gradlew :foundation-bom:generatePomFileForBomPublication"
     }
   ],
