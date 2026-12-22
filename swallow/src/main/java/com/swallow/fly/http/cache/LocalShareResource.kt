@@ -52,6 +52,7 @@ class LocalShareResource @Inject constructor(private val prefs: SharedPreference
         return prefs.getBoolean(key, false)
     }
 
+    @Deprecated("请通过 Hilt @Inject 获取单例，避免绕过 Hilt 图产生第二实例；4.0 移除")
     companion object :
         SingletonHolderSingleArg<LocalShareResource, SharedPreferences>(::LocalShareResource)
 }

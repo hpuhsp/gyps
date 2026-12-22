@@ -4,16 +4,14 @@ import android.app.Application
 import android.content.Context
 import com.swallow.fly.base.app.parse.ManifestParser
 import com.swallow.fly.base.app.config.GlobalConfigModule
-import javax.inject.Singleton
 
 /**
  * @Description:
  * @Author:   Hsp
  * @Email:    1101121039@qq.com
  * @CreateTime:     2020/8/30 9:57
- * @UpdateRemark:   更新说明：
+ * @UpdateRemark:   3.0.0-alpha10：移除无效 @Singleton（AppDelegate 非 Hilt 单例，由 BaseApplication 手动持有）
  */
-@Singleton
 class AppDelegate(val context: Context) : AppLifecycle {
     private val mAppLifecycleList = ArrayList<AppLifecycle>()
     private var mModules: List<ConfigModule> = ManifestParser(context).parse()

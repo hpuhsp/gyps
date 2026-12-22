@@ -104,7 +104,7 @@ class Wave8CleanSplitContractTest {
             "com/swallow/fly/base/IFragment.kt",
             "com/swallow/fly/base/ViewBehavior.kt",
             "com/swallow/fly/widget/CustomProgressDialog.kt",
-            "com/swallow/fly/http/SSLSocketClient.java",
+            "com/swallow/fly/http/SSLSocketClient.kt",
             "com/swallow/fly/storage/FoundationConfig.kt",
             "com/swallow/fly/base/app/config/GlobalConfiguration.kt"
         )

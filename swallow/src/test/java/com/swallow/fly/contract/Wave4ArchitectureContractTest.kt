@@ -155,9 +155,9 @@ class Wave4ArchitectureContractTest {
     @Test
     fun `发布与 BOM 同步四件套`() {
         val bom = File("../foundation-bom/build.gradle").readText()
-        assertTrue(bom.contains("io.github.hpuhsp:dream-whale:3.0.0-alpha09"))
-        assertTrue(bom.contains("io.github.hpuhsp:foundation-contracts:3.0.0-alpha09"))
-        assertTrue(bom.contains("io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha09"))
+        assertTrue(bom.contains("io.github.hpuhsp:dream-whale:3.0.0-alpha10"))
+        assertTrue(bom.contains("io.github.hpuhsp:foundation-contracts:3.0.0-alpha10"))
+        assertTrue(bom.contains("io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha10"))
         assertFalse("foundation-bom 不得再约束公司内网私有坐标 com.walle.mobile", bom.contains("com.walle.mobile"))
         val root = File("../build.gradle").readText()
         assertTrue(root.contains("foundation-contracts/\${version}"))
@@ -166,7 +166,7 @@ class Wave4ArchitectureContractTest {
         assertTrue(script.contains(":foundation-contracts:publishAllPublicationsToLocalStagingRepository"))
         assertTrue(script.contains(":foundation-legacy-compat:publishAllPublicationsToLocalStagingRepository"))
         val props = File("../gradle.properties").readText()
-        assertTrue(props.contains("VERSION_NAME=3.0.0-alpha09"))
+        assertTrue(props.contains("VERSION_NAME=3.0.0-alpha10"))
         val rules = File("consumer-rules.pro").readText()
         assertTrue(rules.contains("com.swallow.fly.base.app.ConfigModule"))
         assertTrue(rules.contains("com.swallow.fly.http.result.**"))

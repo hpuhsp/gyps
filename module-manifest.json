@@ -8,8 +8,8 @@
     "io.github.hpuhsp:foundation-legacy-compat",
     "io.github.hpuhsp:foundation-bom"
   ],
-  "version": "3.0.0-alpha09",
-  "branch": "feat/wave9-purify-3.0.0-alpha09",
+  "version": "3.0.0-alpha10",
+  "branch": "feat/wave10-kotlin-hilt-3.0.0-alpha10",
   "toolchain": {
     "gradle": "9.6.0",
     "agp": "9.5.3",

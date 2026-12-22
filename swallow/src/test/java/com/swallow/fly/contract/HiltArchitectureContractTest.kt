@@ -138,13 +138,19 @@ class HiltArchitectureContractTest {
     }
 
     @Test
-    fun `P1 AppRoomModule 直接构造 AppDataBaseManager 消除第二真相源`() {
+    fun `P1 AppRoomModule 移除冗余 provide 统一走 AppDataBaseManager 构造注入`() {
         val src = read("src/main/java/com/swallow/fly/db/AppRoomModule.kt")
-        assertTrue("provideAppDataBaseManager 应直接构造", src.contains("return AppDataBaseManager(dataBase)"))
+        assertFalse("不得再保留冗余 provideAppDataBaseManager", src.contains("provideAppDataBaseManager"))
+        assertFalse("AppRoomModule 不得再保留 @Provides", codeOnly(src).contains("@Provides"))
         assertFalse("不得再走 SingletonHolderSingleArg.getInstance 第二真相源", src.contains("AppDataBaseManager.getInstance"))
         assertNotNull(
             "构造器 ABI 必须保留",
             AppDataBaseManager::class.java.getDeclaredConstructor(AppDataBase::class.java)
+        )
+        val managerSrc = read("src/main/java/com/swallow/fly/db/AppDataBaseManager.kt")
+        assertTrue(
+            "兼容 companion getInstance 必须标记 @Deprecated",
+            managerSrc.contains("@Deprecated(\"请通过 Hilt @Inject 获取单例")
         )
     }
 

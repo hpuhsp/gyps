@@ -13,12 +13,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
-import javax.inject.Singleton
 
 /**
  * 全局配置
  */
-@Singleton
 class GlobalConfiguration : ConfigModule {
     override fun applyOptions(context: Context?, builder: GlobalConfigModule.Builder) {
         context?.let {

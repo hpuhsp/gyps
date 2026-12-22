@@ -104,20 +104,23 @@ class LegacyCompatContractTest {
 
     @Test
     fun `P1 SSLSocketClient 已废弃并保留 ABI`() {
-        val sslSrc = read("src/main/java/com/swallow/fly/http/SSLSocketClient.java")
-        assertTrue("SSLSocketClient 类必须标记 @Deprecated", Regex("""@Deprecated\s+public\s+class\s+SSLSocketClient""").containsMatchIn(sslSrc))
+        val sslSrc = read("src/main/java/com/swallow/fly/http/SSLSocketClient.kt")
+        assertTrue(
+            "SSLSocketClient object 必须标记 @Deprecated",
+            Regex("""@Deprecated(?:\([^)]*\))?\s+object\s+SSLSocketClient""").containsMatchIn(sslSrc)
+        )
         assertTrue("必须带 MITM 安全警告注释", sslSrc.contains("MITM") || sslSrc.contains("中间人"))
         assertTrue(
-            "getSSLSocketFactory 必须标记 @Deprecated",
-            Regex("""@Deprecated\s+public\s+static\s+javax\.net\.ssl\.SSLSocketFactory\s+getSSLSocketFactory""").containsMatchIn(sslSrc)
+            "getSSLSocketFactory 必须 @JvmStatic 且标记 @Deprecated",
+            Regex("""@JvmStatic\s+@Deprecated(?:\([^)]*\))?\s+fun\s+getSSLSocketFactory\s*\(\s*\)""").containsMatchIn(sslSrc)
         )
         assertTrue(
-            "getHostnameVerifier 必须标记 @Deprecated",
-            Regex("""@Deprecated\s+public\s+static\s+HostnameVerifier\s+getHostnameVerifier""").containsMatchIn(sslSrc)
+            "getHostnameVerifier 必须 @JvmStatic 且标记 @Deprecated",
+            Regex("""@JvmStatic\s+@Deprecated(?:\([^)]*\))?\s+fun\s+getHostnameVerifier\s*\(\s*\)""").containsMatchIn(sslSrc)
         )
         assertTrue(
-            "getTrustManager 必须标记 @Deprecated",
-            Regex("""@Deprecated\s+public\s+static\s+X509TrustManager\s+getTrustManager""").containsMatchIn(sslSrc)
+            "getTrustManager 必须 @JvmStatic 且标记 @Deprecated",
+            Regex("""@JvmStatic\s+@Deprecated(?:\([^)]*\))?\s+fun\s+getTrustManager\s*\(\s*\)""").containsMatchIn(sslSrc)
         )
         assertNotNull(SSLSocketClient::class.java.getMethod("getHostnameVerifier"))
         assertNotNull(SSLSocketClient::class.java.getMethod("getTrustManager"))

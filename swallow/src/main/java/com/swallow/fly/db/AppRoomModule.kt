@@ -26,28 +26,16 @@ package com.swallow.fly.db
 //}
 
 import dagger.Module
-import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import javax.inject.Singleton
 
 /**
  * @Description:
  * @Author:   Hsp
  * @Email:    1101121039@qq.com
  * @CreateTime:     2020/8/27 17:25
- * @UpdateRemark:   更新说明：
+ * @UpdateRemark:   3.0.0-alpha10：移除冗余 AppDataBaseManager 提供方法（统一走 @Inject constructor）
  */
 @Module
 @InstallIn(SingletonComponent::class)
-object AppRoomModule {
-    
-    @Provides
-    @Singleton
-    fun provideAppDataBaseManager(
-        dataBase: AppDataBase
-    ): AppDataBaseManager {
-        // 3.0.0-alpha05（P1）：直接构造，消除 SingletonHolderSingleArg 第二真相源
-        return AppDataBaseManager(dataBase)
-    }
-}
+object AppRoomModule
