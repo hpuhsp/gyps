@@ -11,7 +11,6 @@ import com.swallow.fly.base.viewmodel.PagingUiState
 import com.swallow.fly.http.RetryPolicy
 import com.swallow.fly.http.crypto.CRYPTO_PROTOCOL_V1
 import com.swallow.fly.http.crypto.VersionNegotiatingCryptoProvider
-import com.swallow.fly.storage.FoundationConfig as LegacyStorageFoundationConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -57,31 +56,17 @@ class Wave4ArchitectureContractTest {
     }
 
     @Test
-    fun `storage FoundationConfig 已 Deprecated 并委托 canonical 含 kvBackend`() {
-        val legacySrc = File("src/main/java/com/swallow/fly/storage/FoundationConfig.kt").readText()
+    fun `storage FoundationConfig 兼容壳迁入 legacy 且 canonical 保持 kvBackend`() {
+        val legacySrc = File("../foundation-legacy-compat/src/main/java/com/swallow/fly/storage/FoundationConfig.kt").readText()
         assertTrue("legacy 对象必须标注 @Deprecated", legacySrc.contains("@Deprecated"))
         assertTrue("legacy 必须委托到 base.app.config.FoundationConfig",
             legacySrc.contains("com.swallow.fly.base.app.config.FoundationConfig.kvBackend"))
+        assertTrue("swallow 不应再保留 storage/FoundationConfig.kt（保包名迁入 legacy）",
+            !File("src/main/java/com/swallow/fly/storage/FoundationConfig.kt").exists())
         val canonicalSrc = File("src/main/java/com/swallow/fly/base/app/config/FoundationConfig.kt").readText()
         assertTrue("canonical 必须包含 KvBackend 枚举", canonicalSrc.contains("enum class KvBackend"))
         assertTrue("canonical 必须持有 kvBackend 状态", canonicalSrc.contains("var kvBackend: KvBackend"))
         assertTrue("canonical 必须持有 migrateFromSp 状态", canonicalSrc.contains("var migrateFromSp: Boolean"))
-
-        // 运行时委托：legacy setter -> canonical getter，反向一致
-        @Suppress("DEPRECATION")
-        run {
-            FoundationConfig.kvBackend = FoundationConfig.KvBackend.LEGACY_SP_ONLY
-            assertEquals(FoundationConfig.KvBackend.LEGACY_SP_ONLY, FoundationConfig.kvBackend)
-            assertEquals(LegacyStorageFoundationConfig.KvBackend.LEGACY_SP_ONLY, LegacyStorageFoundationConfig.kvBackend)
-            LegacyStorageFoundationConfig.kvBackend = LegacyStorageFoundationConfig.KvBackend.MMKV_DUAL_WRITE
-            assertEquals(FoundationConfig.KvBackend.MMKV_DUAL_WRITE, FoundationConfig.kvBackend)
-
-            FoundationConfig.migrateFromSp = false
-            assertTrue(!LegacyStorageFoundationConfig.migrateFromSp)
-            LegacyStorageFoundationConfig.migrateFromSp = true
-            assertTrue(FoundationConfig.migrateFromSp)
-            FoundationConfig.resetForTest()
-        }
     }
 
     @Test
@@ -169,9 +154,9 @@ class Wave4ArchitectureContractTest {
     @Test
     fun `发布与 BOM 同步四件套`() {
         val bom = File("../foundation-bom/build.gradle").readText()
-        assertTrue(bom.contains("io.github.hpuhsp:dream-whale:3.0.0-alpha07"))
-        assertTrue(bom.contains("io.github.hpuhsp:foundation-contracts:3.0.0-alpha07"))
-        assertTrue(bom.contains("io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha07"))
+        assertTrue(bom.contains("io.github.hpuhsp:dream-whale:3.0.0-alpha08"))
+        assertTrue(bom.contains("io.github.hpuhsp:foundation-contracts:3.0.0-alpha08"))
+        assertTrue(bom.contains("io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha08"))
         assertTrue(bom.contains("com.walle.mobile:base:3.0.0-alpha03"))
         val root = File("../build.gradle").readText()
         assertTrue(root.contains("foundation-contracts/\${version}"))
@@ -180,7 +165,7 @@ class Wave4ArchitectureContractTest {
         assertTrue(script.contains(":foundation-contracts:publishAllPublicationsToLocalStagingRepository"))
         assertTrue(script.contains(":foundation-legacy-compat:publishAllPublicationsToLocalStagingRepository"))
         val props = File("../gradle.properties").readText()
-        assertTrue(props.contains("VERSION_NAME=3.0.0-alpha07"))
+        assertTrue(props.contains("VERSION_NAME=3.0.0-alpha08"))
         val rules = File("consumer-rules.pro").readText()
         assertTrue(rules.contains("com.swallow.fly.base.app.ConfigModule"))
         assertTrue(rules.contains("com.swallow.fly.http.result.**"))

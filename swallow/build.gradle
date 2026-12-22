@@ -16,7 +16,6 @@ android {
     namespace 'com.swallow.fly'
 
     compileSdk 36
-    useLibrary 'org.apache.http.legacy'
 
     defaultConfig {
         minSdk 24
@@ -64,10 +63,10 @@ dependencies {
     testImplementation libs.room.testing
     androidTestImplementation libs.androidx.test.ext.junit
     androidTestImplementation libs.androidx.test.espresso.core
-    //=============================== 3.0.0-alpha04 契约 + 兼容桥（api，重导出保持原包名） ==============//
+    //=============================== 3.0.0-alpha04 契约（api 重导出保持原包名） ==============//
     api project(':foundation-contracts')
-    api project(':foundation-legacy-compat')
-    //===============================AndroidX 基础库（api 收窄至核心 13 项 + 2 项目 = 15）================//
+    // 3.0.0-alpha08：dream-whale 彻底剥离 foundation-legacy-compat；老项目需显式额外声明 compat 坐标
+    //===============================AndroidX 基础库（api 收窄至核心 12 项 + 1 项目 = 13）================//
     api libs.material
     api libs.androidx.core.ktx
     api libs.androidx.appcompat
@@ -82,18 +81,28 @@ dependencies {
     api libs.lifecycle.viewmodel.ktx
     api libs.lifecycle.runtime.ktx
 
+    //=============================== 3.0.0-alpha08 核心能力库（从 legacy-compat 归还，api 保持下游零改动） ==============//
+    api libs.timber
+    api libs.mmkv.static
+    api libs.room.runtime
+    api libs.room.ktx
+    api libs.glide.core
+    api libs.retrofit.core
+    api libs.retrofit.converter.gson
+    api libs.retrofit.url.manager
+    api libs.therouter.router
+    api libs.lifecycle.viewmodel.savedstate
+    api libs.kotlinx.coroutines.android
+
     //=============================== 仅库内实现使用（implementation） =================================//
     implementation libs.androidx.annotation
     implementation libs.androidx.hilt.navigation.fragment
-    implementation libs.androidx.legacy.support.v4
     implementation libs.androidx.paging.runtime.ktx
     implementation libs.navigation.fragment.ktx
     implementation libs.navigation.ui.ktx
     implementation libs.androidx.viewpager2
-    implementation libs.kotlinx.coroutines.android
     implementation libs.androidx.startup.runtime
     implementation libs.glide.okhttp3.integration
-    implementation libs.immersionbar
     //====================================JetPack 处理器 ============================================//
     ksp libs.hilt.compiler
     ksp libs.room.compiler
@@ -240,6 +249,16 @@ publishing {
                             .orElse(providers.environmentVariable('FOUNDATION_MAVEN_PASSWORD')).orNull
                 }
             }
+        }
+    }
+}
+
+// 3.0.0-alpha08：Wave8CleanSplitContractTest 需要读取实际生成的 dream-whale POM 校验依赖边界
+afterEvaluate {
+    tasks.withType(Test).configureEach {
+        def pomTask = tasks.findByName('generatePomFileForReleasePublication')
+        if (pomTask != null) {
+            dependsOn pomTask
         }
     }
 }

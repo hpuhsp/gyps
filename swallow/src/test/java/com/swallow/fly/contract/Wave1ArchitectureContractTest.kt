@@ -10,6 +10,7 @@ import com.swallow.fly.http.manager.RepositoryManager
 import dagger.Binds
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -68,74 +69,53 @@ class Wave1ArchitectureContractTest {
     }
 
     @Test
-    fun `swallow 依赖 api 深度收敛至核心 15 项 其余走 implementation 或 legacy-compat`() {
+    fun `3_0_0-alpha08 双独立坐标依赖边界：dream-whale 干净且核心库归还`() {
         val gradle = File("build.gradle").readText()
-        val apiLines = gradle.lines().filter {
-            val t = it.trimStart()
-            t.startsWith("api ") || t.startsWith("api(")
-        }
-        assertTrue(
-            "3.0.0-alpha04 要求 swallow api 行 ≤ 15（含契约与 legacy-compat 两个 project api），实际=${apiLines.size}",
-            apiLines.size <= 15
-        )
-
-        val shouldBeImplementation = listOf(
-            "libs.androidx.paging.runtime.ktx",
-            "libs.navigation.fragment.ktx",
-            "libs.navigation.ui.ktx",
-            "libs.androidx.viewpager2",
-            "libs.androidx.legacy.support.v4",
-            "libs.androidx.hilt.navigation.fragment",
-            "libs.immersionbar",
-            "libs.glide.okhttp3.integration",
-            "libs.androidx.startup.runtime"
-        )
-        shouldBeImplementation.forEach { dep ->
-            assertTrue("$dep 必须是 implementation", gradle.contains("implementation $dep"))
-            assertTrue(
-                "$dep 不得再出现在 api 行",
-                gradle.lines().none { line ->
-                    val t = line.trimStart()
-                    (t.startsWith("api $dep")) || (t.startsWith("api($dep"))
-                }
-            )
-        }
-
-        // 契约与兼容桥必须由 swallow 重导出（下游 import 一行不改）
-        assertTrue(gradle.contains("api project(':foundation-contracts')"))
-        assertTrue(gradle.contains("api project(':foundation-legacy-compat')"))
-
-        // 核心 UI/生命周期契约仍在 api
-        listOf(
-            "api libs.material",
-            "api libs.androidx.fragment.ktx",
-            "api libs.androidx.appcompat",
-            "api libs.hilt.android",
-            "api libs.lifecycle.runtime.ktx"
-        ).forEach { required ->
-            assertTrue("核心 api 缺失: $required", gradle.contains(required))
-        }
-
-        // 老旧过渡依赖必须迁移到 legacy-compat 的 api
         val legacy = File("../foundation-legacy-compat/build.gradle").readText()
+
+        // swallow 彻底剥离 legacy-compat
+        assertTrue("swallow 不应再 api project(':foundation-legacy-compat')",
+            !gradle.contains("api project(':foundation-legacy-compat')"))
+        assertTrue("swallow 应保留 api project(':foundation-contracts')",
+            gradle.contains("api project(':foundation-contracts')"))
+
+        // 核心能力库归还 swallow，且以 api 暴露保证下游零改动
         listOf(
-            "libs.eventbus",
-            "libs.easypermissions",
-            "libs.utilcodex",
-            "libs.mmkv.static",
-            "libs.room.runtime",
-            "libs.glide.core",
-            "libs.retrofit.core",
-            "libs.therouter.router"
-        ).forEach { legacyDep ->
-            assertTrue("legacy-compat 必须承接 $legacyDep", legacy.contains("api $legacyDep"))
-            assertTrue(
-                "$legacyDep 不得再留在 swallow 的 api",
-                gradle.lines().none { line ->
-                    val t = line.trimStart()
-                    (t.startsWith("api $legacyDep")) || (t.startsWith("api($legacyDep"))
-                }
-            )
+            "libs.timber", "libs.mmkv.static", "libs.room.runtime", "libs.room.ktx",
+            "libs.glide.core", "libs.retrofit.core", "libs.retrofit.converter.gson",
+            "libs.retrofit.url.manager", "libs.therouter.router",
+            "libs.lifecycle.viewmodel.savedstate", "libs.kotlinx.coroutines.android"
+        ).forEach { dep ->
+            assertTrue("swallow 必须归还核心库 api $dep", gradle.contains("api $dep"))
         }
+        // 真·老库不再出现在 swallow
+        listOf(
+            "libs.eventbus", "libs.easypermissions", "libs.utilcodex",
+            "libs.androidx.multidex", "libs.lifecycle.common.java8", "libs.immersionbar"
+        ).forEach { legacyDep ->
+            assertFalse("$legacyDep 不得再出现在 swallow 依赖中", gradle.contains(legacyDep))
+        }
+        assertFalse("swallow 不得再含 legacy-support-v4", gradle.contains("libs.androidx.legacy.support.v4"))
+        assertFalse("swallow 不得再 useLibrary org.apache.http.legacy", gradle.contains("org.apache.http.legacy"))
+
+        // legacy-compat 内部 compileOnly swallow，仅保留 6 项老依赖
+        assertTrue("legacy 必须 compileOnly project(':swallow')", legacy.contains("compileOnly project(':swallow')"))
+        assertTrue("legacy 必须 testImplementation project(':swallow')", legacy.contains("testImplementation project(':swallow')"))
+        listOf(
+            "libs.eventbus", "libs.easypermissions", "libs.utilcodex",
+            "libs.androidx.multidex", "libs.lifecycle.common.java8", "libs.immersionbar"
+        ).forEach { dep -> assertTrue("legacy 必须保留 api $dep", legacy.contains("api $dep")) }
+        listOf(
+            "libs.timber", "libs.mmkv.static", "libs.room.runtime", "libs.glide.core",
+            "libs.retrofit.core", "libs.retrofit.url.manager", "libs.therouter.router",
+            "libs.kotlinx.coroutines.android"
+        ).forEach { coreDep -> assertFalse("legacy 不应再 api $coreDep", legacy.contains("api $coreDep")) }
+
+        // 核心 UI/生命周期契约仍在 swallow api
+        listOf(
+            "api libs.material", "api libs.androidx.fragment.ktx", "api libs.androidx.appcompat",
+            "api libs.hilt.android", "api libs.lifecycle.runtime.ktx"
+        ).forEach { required -> assertTrue("核心 api 缺失: $required", gradle.contains(required)) }
     }
+
 }

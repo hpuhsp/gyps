@@ -77,17 +77,25 @@ data class PermissionResult(
  */
 class PermissionRequester internal constructor(
     private val launcher: ActivityResultLauncher<Array<String>>,
-    private val shouldShowRationale: (String) -> Boolean
+    private val shouldShowRationale: (String) -> Boolean,
+    private val mainExecutor: (Runnable) -> Unit = { action ->
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run()
+        } else {
+            Handler(Looper.getMainLooper()).post(action)
+        }
+    }
 ) {
     private data class Request(
         val permissions: Array<String>,
-        val onResult: (PermissionResult) -> Unit
+        val onResult: (PermissionResult) -> Unit,
+        @Volatile var cancelled: Boolean = false,
+        val onCancelled: (() -> Unit)? = null
     )
 
     private val lock = Any()
     private val queue = ArrayDeque<Request>()
     private var active: Request? = null
-    private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
     /**
      * 使用创建 [rememberPermissionLauncher] 时传入的默认回调发起权限请求。
@@ -112,13 +120,30 @@ class PermissionRequester internal constructor(
         launch(permissions.toTypedArray(), onResult)
     }
 
-    /** 协程挂起版：发起权限请求并挂起等待结果。 */
+    /** 协程挂起版：发起权限请求并挂起等待结果；协程取消会清理尚未执行的排队项。 */
     suspend fun request(permissions: Array<String>): PermissionResult = suspendCancellableCoroutine { continuation ->
-        launch(permissions) { result ->
-            if (continuation.isActive) {
-                continuation.resume(result)
+        val request = Request(
+            permissions = permissions.copyOf(),
+            onResult = { result ->
+                if (continuation.isActive) {
+                    continuation.resume(result)
+                }
+            },
+            onCancelled = {
+                if (continuation.isActive) {
+                    continuation.cancel()
+                }
+            }
+        )
+        continuation.invokeOnCancellation {
+            request.cancelled = true
+            synchronized(lock) {
+                // 尚未执行的排队项可直接移除；若已是 active（系统弹窗已拉起）则只标记取消，
+                // 其结果到达时被忽略并继续队列，避免阻塞后续权限请求。
+                queue.remove(request)
             }
         }
+        enqueue(request)
     }
 
     suspend fun request(permissions: List<String>): PermissionResult = request(permissions.toTypedArray())
@@ -126,12 +151,23 @@ class PermissionRequester internal constructor(
     /** 默认回调（可在注册期传入，也可创建后赋值）；用于无显式回调的 [launch] 重载。 */
     var onResult: ((PermissionResult) -> Unit)? = null
 
-    /** 注销 launcher：配合 Fragment/Activity 销毁或手动回收场景；重复调用安全。 */
+    /** 注销 launcher：取消并清理进行中/排队请求，重复调用安全。 */
     fun unregister() {
         runCatching { launcher.unregister() }
+        val pending: List<Request>
         synchronized(lock) {
+            pending = ArrayList<Request>(queue.size + 1).apply {
+                active?.let { add(it) }
+                addAll(queue)
+            }
             active = null
             queue.clear()
+        }
+        pending.forEach { request ->
+            if (!request.cancelled) {
+                request.cancelled = true
+                request.onCancelled?.invoke()
+            }
         }
     }
 
@@ -139,8 +175,10 @@ class PermissionRequester internal constructor(
         val done = synchronized(lock) {
             active.also { active = null }
         } ?: return
-        val result = PermissionResult.from(done.permissions, grants, shouldShowRationale)
-        done.onResult(result)
+        if (!done.cancelled) {
+            val result = PermissionResult.from(done.permissions, grants, shouldShowRationale)
+            done.onResult(result)
+        }
         launchNextIfAny()
     }
 
@@ -179,11 +217,7 @@ class PermissionRequester internal constructor(
                 finishActiveWithFailure(request, e)
             }
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            action.run()
-        } else {
-            mainHandler.post(action)
-        }
+        mainExecutor(action)
     }
 
     private fun finishActiveWithFailure(request: Request, error: Exception) {
@@ -195,7 +229,7 @@ class PermissionRequester internal constructor(
                 false
             }
         }
-        if (shouldComplete) {
+        if (shouldComplete && !request.cancelled) {
             request.onResult(
                 PermissionResult(
                     allGranted = false,

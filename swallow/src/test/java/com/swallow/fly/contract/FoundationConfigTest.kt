@@ -50,7 +50,7 @@ class FoundationConfigTest {
         listOf(
             "src/main/java/com/swallow/fly/base/app/config/FoundationConfig.kt",
             "src/main/java/com/swallow/fly/base/app/config/GlobalConfigModule.kt",
-            "src/main/java/com/swallow/fly/base/app/config/GlobalConfiguration.kt"
+            "../foundation-legacy-compat/src/main/java/com/swallow/fly/base/app/config/GlobalConfiguration.kt"
         ).forEach { path ->
             val src = File(path).readText()
             assertFalse("$path 仍包含 api.github.com 默认值", src.contains("api.github.com"))

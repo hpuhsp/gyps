@@ -9,8 +9,7 @@ import androidx.appcompat.app.AppCompatDialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import com.blankj.utilcode.util.ScreenUtils
-import com.swallow.fly.R
+import com.swallow.fly.legacy.compat.R
 
 /**
  * @Description:

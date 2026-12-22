@@ -35,9 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Wave 7（gyps 3.0.0-alpha07）增量能力契约测试：
  * - AppEventBus 强类型发送/过滤接收（runTest）
  * - PermissionCompat（PermissionResult 纯逻辑全授权/部分拒绝/永久拒绝 + 设置 Intent 构造校验）
- * - BaseActivity hideDialog 未初始化 loadingDialog 安全
  * - DownloadFileManager 写流中途 IO 异常自动清理残留半截文件
- * - BaseActivity / BaseFragment 源码零 ToastUtils 依赖
  * - 其他 Wave 7 能力/脱钩/Nit 契约（DisplayExt / AppInfoExt / ConfigModule·ManifestParser @Deprecated）
  */
 class Wave7CapabilityContractTest {
@@ -151,24 +149,6 @@ class Wave7CapabilityContractTest {
     }
 
     @Test
-    fun `BaseActivity hideDialog 在 loadingDialog 未初始化时安全不崩`() {
-        val src = codeOnly(source("src/main/java/com/swallow/fly/base/view/BaseActivity.kt"))
-        val match = Regex("""open fun hideDialog\(\)\s*\{([^}]*)\}""").find(src)
-        assertNotNull("应存在 open fun hideDialog()", match)
-        val body = match!!.groupValues[1]
-        assertTrue("hideDialog 必须调用 dismissLoadingDialogSafely()", body.contains("dismissLoadingDialogSafely()"))
-        assertFalse("hideDialog 不得直接调用 loadingDialog.dismiss()", body.contains("loadingDialog.dismiss()"))
-        assertTrue("dismissLoadingDialogSafely 必须检查 ::loadingDialog.isInitialized",
-            src.contains("if (::loadingDialog.isInitialized)"))
-        assertTrue("dismissLoadingDialogSafely 方法应存在",
-            BaseActivityClass.declaredMethods.any { it.name == "dismissLoadingDialogSafely" })
-    }
-
-    private companion object {
-        val BaseActivityClass = Class.forName("com.swallow.fly.base.view.BaseActivity")
-    }
-
-    @Test
     fun `DownloadFileManager 写流中途 IO 异常自动清理残留半截文件`() {
         val target = File(System.getProperty("java.io.tmpdir"), "wave7-partial-${System.nanoTime()}.bin")
         target.delete()
@@ -234,15 +214,7 @@ class Wave7CapabilityContractTest {
     }
 
     @Test
-    fun `BaseActivity 与 BaseFragment 源码零 ToastUtils 依赖并切换 ToastExt`() {
-        val activity = source("src/main/java/com/swallow/fly/base/view/BaseActivity.kt")
-        val fragment = source("src/main/java/com/swallow/fly/base/view/BaseFragment.kt")
-        assertFalse("BaseActivity 不得引用 ToastUtils", activity.contains("ToastUtils"))
-        assertFalse("BaseActivity 不得引用 com.blankj.utilcode", activity.contains("com.blankj.utilcode"))
-        assertTrue("BaseActivity 应使用 gyps toastOnMain", activity.contains("toastOnMain"))
-        assertFalse("BaseFragment 不得引用 ToastUtils", fragment.contains("ToastUtils"))
-        assertFalse("BaseFragment 不得引用 com.blankj.utilcode", fragment.contains("com.blankj.utilcode"))
-        assertTrue("BaseFragment 应使用 gyps toastOnMain", fragment.contains("toastOnMain"))
+    fun `ToastExt 提供主线程安全 toastOnMain`() {
         val toastExt = source("src/main/java/com/swallow/fly/ext/ToastExt.kt")
         assertTrue("ToastExt 需提供主线程安全 toastOnMain", toastExt.contains("fun Context.toastOnMain"))
         assertTrue("toastOnMain 需切主线程", toastExt.contains("Looper.getMainLooper()"))

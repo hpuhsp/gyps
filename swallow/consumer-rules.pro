@@ -22,19 +22,6 @@
 # 基础及通用混淆配置以宿主程序混淆文件中规则为准
 #=====================================App框架混淆配置================================================#
 -keep public class * implements com.swallow.fly.base.app.ConfigModule
-#基类中反射用到的类
-# keep the class and specified members from being removed or renamed
--keep class com.swallow.fly.base.view.BaseActivity { *; }
-
-# keep the specified class members from being removed or renamed
-# only if the class is preserved
--keepclassmembers class com.swallow.fly.base.view.BaseActivity { *; }
-
-# keep the class and specified members from being renamed only
--keepnames class com.swallow.fly.base.view.BaseActivity { *; }
-
-# keep the specified class members from being renamed only
--keepclassmembernames class com.swallow.fly.base.view.BaseActivity { *; }
 # 保留核心网络库
 -keep class com.swallow.fly.http.** {
     *;
@@ -120,17 +107,6 @@
   public *;
 }
 -keep class com.bumptech.glide.GeneratedAppGlideModuleImpl
-############ EventBus ##############
--keepattributes *Annotation*
--keepclassmembers class * {
-    @org.greenrobot.eventbus.Subscribe <methods>;
-}
--keep enum org.greenrobot.eventbus.ThreadMode { *; }
-
-# And if you use AsyncExecutor:
--keepclassmembers class * extends org.greenrobot.eventbus.util.ThrowableFailureEvent {
-    <init>(java.lang.Throwable);
-}
 
 ############ Gson ##############
 -keepattributes Signature
@@ -139,10 +115,6 @@
 -keep class com.google.gson.stream.** { *; }
 # 业务 Gson 模型由下游按需保留（库不内置任何业务包名的全局 -keep）
 
-############ EasyPermission ##############
--keepclassmembers class * {
-    @pub.devrel.easypermissions.AfterPermissionGranted <methods>;
-}
 
 ############ 3.0.0-alpha04 swallow R8-ready 规则补充 ##############
 # 保留泛型签名/注解（Gson 反序列化 BaseResponse<T> 与 Retrofit 接口返回值需要）
@@ -150,7 +122,6 @@
 
 # ConfigModule 由 ManifestParser 按 manifest meta-data 反射实例化
 -keep class * implements com.swallow.fly.base.app.ConfigModule { <init>(); }
--keep class com.swallow.fly.base.app.config.GlobalConfiguration { *; }
 -keep class com.swallow.fly.base.app.config.FoundationConfig { *; }
 -keep class com.swallow.fly.base.app.config.FoundationConfig$Builder { *; }
 -keep class com.swallow.fly.base.app.config.FoundationConfig$KvBackend { *; }
@@ -178,6 +149,3 @@
 -keep class com.swallow.fly.http.manager.** { *; }
 -keep class com.swallow.fly.base.repository.BaseRepository { *; }
 -keep interface com.swallow.fly.base.repository.ErrorHandler { *; }
-
-# 使用 org.apache.http.legacy 的存量接口在 R8 下允许缺失告警
--dontwarn org.apache.http.**

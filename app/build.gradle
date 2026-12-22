@@ -87,6 +87,9 @@ dependencies {
     // 3.0.0-alpha03：swallow 的 api→implementation 收敛后，直接使用这些库的消费方需自行声明
     implementation libs.glide.okhttp3.integration
 
+    // 3.0.0-alpha08：双独立坐标；app 示例同时显式依赖核心底座与老项目兼容坐标
+    implementation project(':swallow')
+    implementation project(':foundation-legacy-compat')
     implementation project(':msc')
     implementation project(':base')
 }

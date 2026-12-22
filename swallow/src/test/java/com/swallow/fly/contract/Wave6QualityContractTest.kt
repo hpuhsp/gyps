@@ -2,8 +2,6 @@ package com.swallow.fly.contract
 
 import com.hsp.resource.router.ARouterManager
 import com.swallow.fly.base.app.config.FoundationConfig
-import com.swallow.fly.base.view.BaseActivity
-import com.swallow.fly.http.SSLSocketClient
 import com.swallow.fly.http.interceptor.BaseUrlParser
 import com.swallow.fly.http.interceptor.RequestInterceptor
 import com.swallow.fly.http.manager.RepositoryManager
@@ -34,8 +32,8 @@ import javax.inject.Inject
 
 /**
  * Wave 6（gyps 3.0.0-alpha06）质量修复契约测试：
- * P0：DownloadService 代理创建、DownloadFileManager 错误/空响应 onFail、BaseActivity 未初始化 dialog 安全、consumer-rules 清理；
- * P1：Mmkv 异常收窄与多进程开关、RequestInterceptor 有界日志/Timber、ARouterManager 幂等、SSLSocketClient @Deprecated、
+ * P0：DownloadService 代理创建、DownloadFileManager 错误/空响应 onFail、consumer-rules 清理；
+ * P1：Mmkv 异常收窄与多进程开关、RequestInterceptor 有界日志/Timber、ARouterManager 幂等、
  *     RepositoryManager 显式不支持缓存、!! 清理、DateUtils ThreadLocal、GsonPrefs 共享 Gson、AppDataBaseManager 同步方法 @Deprecated。
  */
 class Wave6QualityContractTest {
@@ -154,20 +152,6 @@ class Wave6QualityContractTest {
     }
 
     @Test
-    fun `P0 BaseActivity 未初始化 loadingDialog 时生命周期安全`() {
-        val src = codeOnly(source("src/main/java/com/swallow/fly/base/view/BaseActivity.kt"))
-        assertTrue("必须提供安全关闭方法", src.contains("private fun dismissLoadingDialogSafely()"))
-        assertTrue("必须判断 ::loadingDialog.isInitialized", src.contains("if (::loadingDialog.isInitialized)"))
-        val onDestroyBlock = src.substringAfter("override fun onDestroy()").substringBefore("private fun dismissLoadingDialogSafely")
-        assertTrue("onDestroy 必须调用安全关闭方法而非直接 dismiss", onDestroyBlock.contains("dismissLoadingDialogSafely()"))
-        assertFalse("onDestroy 不得直接调用 loadingDialog.dismiss()", onDestroyBlock.contains("loadingDialog.dismiss()"))
-        assertTrue(
-            "运行期可定位安全关闭方法",
-            BaseActivity::class.java.declaredMethods.any { it.name == "dismissLoadingDialogSafely" }
-        )
-    }
-
-    @Test
     fun `P0 consumer-rules 不含业务遗留与 ARouter 规则且收窄全局通配`() {
         val rules = source("consumer-rules.pro")
         assertFalse("不得残留 com.sunloto 业务包 keep", rules.contains("com.sunloto"))
@@ -195,10 +179,6 @@ class Wave6QualityContractTest {
         assertFalse("默认多进程开关必须为 false（保兼容）", FoundationConfig.kvMultiProcess)
         FoundationConfig.kvMultiProcess = true
         assertTrue(FoundationConfig.kvMultiProcess)
-        @Suppress("DEPRECATION")
-        run {
-            assertTrue(com.swallow.fly.storage.FoundationConfig.multiProcess)
-        }
         FoundationConfig.resetForTest()
         assertFalse(FoundationConfig.kvMultiProcess)
     }
@@ -229,25 +209,7 @@ class Wave6QualityContractTest {
     }
 
     @Test
-    fun `P1 SSLSocketClient 已废弃并保留 ABI 而 RepositoryManager 显式不支持缓存`() {
-        val sslSrc = source("src/main/java/com/swallow/fly/http/SSLSocketClient.java")
-        assertTrue("SSLSocketClient 类必须标记 @Deprecated", Regex("""@Deprecated\s+public\s+class\s+SSLSocketClient""").containsMatchIn(sslSrc))
-        assertTrue("必须带 MITM 安全警告注释", sslSrc.contains("MITM") || sslSrc.contains("中间人"))
-        assertTrue(
-            "getSSLSocketFactory 必须标记 @Deprecated",
-            Regex("""@Deprecated\s+public\s+static\s+javax\.net\.ssl\.SSLSocketFactory\s+getSSLSocketFactory""").containsMatchIn(sslSrc)
-        )
-        assertTrue(
-            "getHostnameVerifier 必须标记 @Deprecated",
-            Regex("""@Deprecated\s+public\s+static\s+HostnameVerifier\s+getHostnameVerifier""").containsMatchIn(sslSrc)
-        )
-        assertTrue(
-            "getTrustManager 必须标记 @Deprecated",
-            Regex("""@Deprecated\s+public\s+static\s+X509TrustManager\s+getTrustManager""").containsMatchIn(sslSrc)
-        )
-        assertNotNull(SSLSocketClient::class.java.getMethod("getHostnameVerifier"))
-        assertNotNull(SSLSocketClient::class.java.getMethod("getTrustManager"))
-
+    fun `P1 RepositoryManager 显式不支持缓存`() {
         val repo = codeOnly(source("src/main/java/com/swallow/fly/http/manager/RepositoryManager.kt"))
         assertFalse("不得保留 TODO() 实现", repo.contains("TODO(\"Not yet implemented\")"))
         assertTrue("obtainCacheService 应抛显式 UnsupportedOperationException", repo.contains("UnsupportedOperationException"))
@@ -256,7 +218,6 @@ class Wave6QualityContractTest {
     @Test
     fun `P1 代码健康度双感叹号清理与线程安全工具`() {
         listOf(
-            "src/main/java/com/swallow/fly/base/view/BaseFragment.kt",
             "src/main/java/com/swallow/fly/db/AppDataBaseManager.kt",
             "src/main/java/com/swallow/fly/http/interceptor/BaseUrlParser.kt",
             "src/main/java/com/swallow/fly/ext/paging/PagingRequestHelper.kt",

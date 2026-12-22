@@ -5,7 +5,7 @@ plugins {
 }
 
 group = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
-version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha07')
+version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha08')
 
 android {
     namespace 'com.swallow.fly.legacy.compat'
@@ -41,25 +41,26 @@ android {
 }
 
 dependencies {
-    // 3.0.0-alpha04 兼容桥：承接从 swallow 的 api 收窄出来的老旧过渡依赖。
-    // 下游（comp-android / flysdk）无需改动 import 与编译 classpath；未来可直接声明本模块
-    // 或逐步替换为各自显式依赖，再把它从依赖图中移除。
+    // 3.0.0-alpha08 双独立坐标：
+    // - 内部 compileOnly 引用 dream-whale（核心底座），发布 POM 不绑死；
+    // - 老项目显式同时依赖 dream-whale + foundation-legacy-compat（业务源码零改动）；
+    compileOnly project(':swallow')
+    testImplementation project(':swallow')
+    testImplementation libs.junit
+    testImplementation libs.org.json
+    testImplementation libs.androidx.arch.core.testing
+    testImplementation libs.kotlinx.coroutines.test
+
+    // 仅保留 5 项真·老库 + immersionbar；其余核心库已归还 dream-whale
     api libs.eventbus
     api libs.easypermissions
     api libs.utilcodex
-    api libs.timber
-    api libs.mmkv.static
-    api libs.room.runtime
-    api libs.room.ktx
-    api libs.glide.core
-    api libs.retrofit.core
-    api libs.retrofit.converter.gson
-    api libs.retrofit.url.manager
     api libs.androidx.multidex
-    api libs.therouter.router
     api libs.lifecycle.common.java8
-    api libs.lifecycle.viewmodel.savedstate
-    api libs.kotlinx.coroutines.android
+    api libs.immersionbar
+
+    // 编译外迁基类所需的 AndroidX 声明（compileOnly，不进入 POM）
+    compileOnly libs.androidx.annotation
 }
 
 def gpf = { String key, String fallback = '' ->
@@ -82,7 +83,7 @@ afterEvaluate {
                 from components.release
                 groupId = gpf('GROUP', 'io.github.hpuhsp')
                 artifactId = 'foundation-legacy-compat'
-                version = gpf('VERSION_NAME', '3.0.0-alpha07')
+                version = gpf('VERSION_NAME', '3.0.0-alpha08')
 
                 artifact javadocJarTask
 

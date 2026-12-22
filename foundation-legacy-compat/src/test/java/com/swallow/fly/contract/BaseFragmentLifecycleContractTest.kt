@@ -25,12 +25,14 @@ class BaseFragmentLifecycleContractTest {
 
     private fun source(rel: String): String = File(moduleDir, rel).readText()
 
+    private fun swallowSource(rel: String): String = File("../swallow", rel).readText()
+
     private val baseFragment by lazy {
         source("src/main/java/com/swallow/fly/base/view/BaseFragment.kt")
     }
 
     private val modernFragment by lazy {
-        source("src/main/java/com/swallow/fly/base/view/ModernFragment.kt")
+        swallowSource("src/main/java/com/swallow/fly/base/view/ModernFragment.kt")
     }
 
     private fun blockOf(text: String, signature: String): String {
@@ -115,7 +117,7 @@ class BaseFragmentLifecycleContractTest {
 
     @Test
     fun `modern activity does not register event bus and uses view model delegate`() {
-        val modernActivity = source("src/main/java/com/swallow/fly/base/view/ModernActivity.kt")
+        val modernActivity = swallowSource("src/main/java/com/swallow/fly/base/view/ModernActivity.kt")
         assertFalse("ModernActivity 不应默认注册 EventBus", modernActivity.contains("EventBus.getDefault().register"))
         assertTrue("应使用 repeatOnLifecycle(STARTED) 收集", modernActivity.contains("repeatOnLifecycle"))
         assertFalse("不应通过反射推导 modelClass", modernActivity.contains("ParameterizedType"))

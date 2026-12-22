@@ -1,7 +1,7 @@
 package com.swallow.fly.base
 
+import android.app.Application
 import android.content.Context
-import androidx.multidex.MultiDexApplication
 import com.swallow.fly.base.app.AppDelegate
 import com.swallow.fly.ext.initLogger
 import com.swallow.fly.utils.AppManager
@@ -14,7 +14,7 @@ import com.tencent.mmkv.MMKV
  * @CreateTime:     2020/8/21 16:05
  * @UpdateRemark:   更新说明：
  */
-abstract class BaseApplication : MultiDexApplication() {
+abstract class BaseApplication : Application() {
     /**
      * App生命周期代理类
      */

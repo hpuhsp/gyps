@@ -3,7 +3,6 @@ package com.swallow.fly.contract
 import com.swallow.fly.storage.AsyncKeyValueStore
 import com.swallow.fly.storage.BlockingAsyncKeyValueStore
 import com.swallow.fly.base.app.config.FoundationConfig as AppFoundationConfig
-import com.swallow.fly.storage.FoundationConfig as LegacyStorageFoundationConfig
 import com.swallow.fly.storage.MmkvSharedPreferencesAdapter
 import kotlinx.coroutines.runBlocking
 import org.junit.After
