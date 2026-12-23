@@ -1,0 +1,285 @@
+# 移动端 3.x 架构守卫规则文档
+
+> 适用基线：`gyps 3.0.0-alpha10`（`develop@c34a125e3429d2e8208475acea195a267e80ab65`，Tag `3.0.0-alpha10` `6985a4e8`，Central `e4d9d64f-bc48-40a6-8fb8-a488379f3241`）、`flysdk` `develop@fa894d56264fbb7120b5551a3fae503b9e116470`（`com.walle.mobile:base:3.0.0-alpha10` package `53`）、`sh-mob-zh-android/comp-android` `develop@5abac77761b500319fe2476eaa33c53afb5ad777`（Pipeline `18059`）。
+>
+> 目标：让 3.x 可以持续加功能，但架构债务只能“只减不增”。新代码必须沿现代契约写，存量代码按冻结基线逐步收敛；不以一次性大重构换取短期漂亮报表。
+
+## 1. 守卫体系定位
+
+3.x 守卫不是格式化工具，而是四层可执行契约：
+
+1. **源码守卫**：禁止新代码引入已冻结的旧模式，保护包名、ABI、生命周期和安全边界。
+2. **行为契约**：用 JVM/Android 单测验证配置安装、UDF 状态、网络失败、权限结果、事件过滤、Room/KV 迁移等行为。
+3. **构建守卫**：`kapt=0`、KSP 产物、routeMap、双壳隔离和 M-1 Release 安全门禁必须可重复验证。
+4. **CI 守卫**：GitLab pipeline 的 `android_lint` 与 `code-rules` 为合入门；任何守卫回归都阻断 MR。
+
+### 1.1 当前门禁组件
+
+| 层 | 测试/任务 | 责任 |
+|---|---|---|
+| gyps | `HiltArchitectureContractTest` | `FoundationConfig` 安装时序、Hilt 注入、`DaggerAppComponent` 空转移除、构造注入与 ABI 兼容 |
+| gyps | `Wave6QualityContractTest` | 下载服务、资源关闭、MMKV 多进程、256KB 日志上限、R8 规则、`!!` 清零等质量契约 |
+| gyps | `Wave7CapabilityContractTest` | `PermissionCompat`、`AppEventBus`、`DisplayExt`、`AppInfoExt`、`ConfigModule`/`ManifestParser` 弃用语义 |
+| gyps | `Wave8CleanSplitContractTest` | 双独立坐标、POM 边界、Manifest 权限隔离、0 重复类、`EdgeToEdgeExt` 与 `PermissionRequester` 取消清理 |
+| gyps | `Wave9PurifyContractTest` | `foundation-bom` POM 0 命中 `com.walle.mobile`、源码/manifest 无残留、`PermissionRequester.enqueue` `cancelled` 守卫、文案同步（4 项） |
+| gyps | `Wave10PureKotlinAndHiltContractTest` | 目标 4 模块 0 `.java`、Hilt 3 处冗余 `@Provides` 移除、`AppDelegate`/示例 3 文件无 `@Singleton`、`AppComponent` 无 `@Component`/`@Singleton`/`@Component.Builder`、`AppDataBaseManager`/`LocalShareResource` companion `@Deprecated`、`Preconditions`/`AppManager`/`SSLSocketClient` 纯 Kotlin + `@JvmStatic` ABI（5 项） |
+| flysdk | `Wave9BasePurifyContractTest` | `:base` 主源码 0 `utilcodex`/老库、5 处替换点源码断言、`:base` POM 0 命中 `foundation-legacy-compat`（3 项） |
+| comp-android | `ArchGuardrailContractTest`（`app` 与 `app-material` 各一份） | 双壳冻结基线、新代码禁增规则、声明式配置绑定、M-1/M-2/M-3 与重复文件基线 |
+| comp-android | `RouteContractTest` | `routeMap.json` 存在、path 非空/唯一、`app=44`、`app-material=36` |
+| CI | `android_lint` | Android lint、资源与 API 使用问题 |
+| CI | `code-rules` | 代码守卫、凭据扫描、架构红线与确定性规则 |
+
+Wave 10 的下游 CI Pipeline `18059` 为 `success`；`comp-android` 两壳单测为 `105/105 + 39/39`。三仓 `3.0.0-alpha10` 合计 **327/327** 全绿。守卫测试实际类名是 **`ArchGuardrailContractTest`**，文档中简称“ArchGuardrailTest”时均指该实现，不另造类名。
+
+### 1.2 Alpha10 发布台账
+
+| 仓库 | develop / MR / 发布标识 | 测试与门禁 |
+|---|---|---|
+| `gyps` | `c34a125e3429d2e8208475acea195a267e80ab65`；Tag `3.0.0-alpha10`（`6985a4e8`）；Central deployment `e4d9d64f-bc48-40a6-8fb8-a488379f3241` `PUBLISHED` | `foundation-contracts` 10/10、`swallow` 98/98（含 `Wave10PureKotlinAndHiltContractTest` 5 项）、`foundation-legacy-compat` 32/32（共 140/140）；R8 release 通过；目标 4 模块 0 `.java`、`DaggerAppComponent*` clean 后或排除 `build/` 为 0；`foundation-bom` POM 0 命中 `com.walle.mobile` |
+| `flysdk` | `fa894d56264fbb7120b5551a3fae503b9e116470`；MR `!12`；package `53`；Tag `canary/3.0.0-alpha10` | `:base` 43/43，`kapt=0`；POM 0 命中 `foundation-legacy-compat` |
+| `comp-android` | `5abac77761b500319fe2476eaa33c53afb5ad777`；MR `!29`；Pipeline `18059` success | `:app` 105/105、`:app-material` 39/39；`kapt=0`；routeMap `44/36` |
+
+## 2. 双壳精确冻结基线
+
+统计口径：`app/src/main` 与 `app-material/src/main` 下 `.kt/.java` 活代码，按 Wave 7/Wave 8 守卫测试的正则和去注释口径统计。数值是**上限/冻结值**，新代码不得使其增加。
+
+| 守卫项 | `:app` | `:app-material` | 双壳规则 |
+|---|---:|---:|---|
+| `ConfigModule` 源码/清单出现次数 | **0** | **0** | 强制为 0；`android:value="ConfigModule"` 同样为 0 |
+| `GlobalConfigModule` 直接引用行数 | **0** | **0** | 强制为 0；新配置走 `FoundationConfigContributor` |
+| `EventBus` | **46** | **49** | 各壳不得超过对应值，合计不得超过 95 |
+| `EasyPermissions` / `AfterPermissionGranted` | **207** | **193** | 各壳不得超过对应值，合计不得超过 400 |
+| `utilcodex` / `com.blankj.utilcode` | **70** | **68** | 各壳不得超过对应值，合计不得超过 138 |
+| `BaseActivity` 继承数 | **73** | **72** | 只减不增 |
+| `BaseFragment` 继承数 | **2** | **2** | 只减不增 |
+| `BaseViewModel` 继承数 | **24** | **24** | 只减不增 |
+| 双壳同名 `.kt` 文件 | — | — | **509**，不得净增 |
+| `observe(this` 旧基线 | — | — | 不得超过 648 |
+| routeMap | **44** | **36** | path 非空、全局唯一、不得跨壳串入 |
+| `dream-whale` / `foundation-legacy-compat` class 集合 | **283** | **27** | 两坐标交集必须为 **0**；新项目坐标不得携带 legacy 类 |
+| `dream-whale`、`foundation-bom` 与 `flysdk:base` POM/Manifest 隔离 | **0** | — | `dream-whale` 与 `flysdk:base` POM 不得出现 `foundation-legacy-compat`、5 项老库（`eventbus`/`easypermissions`/`utilcodex`/`multidex`/`lifecycle-common-java8`）、`immersionbar`；`foundation-bom` POM 不得出现 `com.walle.mobile`；Manifest 仅留 `INTERNET` + `ACCESS_NETWORK_STATE`（剔除 5 项敏感权限） |
+
+### 2.1 M-1 Release 安全冻结
+
+- `:app:assembleRelease --dry-run` 在缺少 `COMP_AES_KEY_BASE64`、`COMP_MD5_SALT`、`COMP_LOGIN_AES_KEY` 时必须 fail-fast，不能带空配置继续构建。
+- 源码、Gradle、Manifest、测试输出和文档禁止出现真实密钥字面量；只允许出现配置键名或受保护 provider 名称。
+- `NoOpCryptoProvider` 在未配置真实加密策略时不得发送 AES 加密请求头；只有宿主显式注入有效 `CryptoProvider` 才能发送加密头。
+- 守卫测试必须同时覆盖“缺密钥即阻断”和“NoOp 不发加密头”两条路径。
+
+## 3. 红线：禁止新增
+
+以下规则对新文件、新类、新方法和新业务分支立即生效；旧代码不得借新增调用点扩散。
+
+| 红线 | 禁止行为 | 机器可检索信号 |
+|---|---|---|
+| 配置反射 | 新增 `ConfigModule`、Manifest `meta-data` 配置或 `ManifestParser` 反射路径 | `ConfigModule`、`android:value="ConfigModule"`、`Class.forName` |
+| 可变全局配置 | 新增 `GlobalConfigModule` 直接调用、静态可变配置或启动顺序不明的 `FoundationConfig.current()` | `GlobalConfigModule`、静态 `var`、配置安装前读取 |
+| 页面级 EventBus | 新页面使用 `org.greenrobot.eventbus` 传递 UI 状态/导航/一次性事件 | `EventBus`、`register`、`post` |
+| 旧权限 API | 新代码使用 `EasyPermissions` 或 `AfterPermissionGranted` | 相关 import/注解 |
+| utilcodex | 新代码直接调用 `com.blankj.utilcode` | `ToastUtils`、`ThreadUtils`、`ScreenUtils` 等旧入口 |
+| 旧页面基类 | 新页面继续扩张 `BaseActivity`/`BaseFragment`/`BaseViewModel` | 新类继承旧基类 |
+| 生命周期观察 | Fragment 使用 `observe(this)` 或在视图销毁后继续收集 | `observe(this`、未绑定 `viewLifecycleOwner` |
+| 网络盲重试 | 新请求无幂等判断直接 `.retry(1)`，或吞掉异常后只返回空状态 | `.retry(1)`、`catch { handleError(it) }` |
+| 路由误用 | 读取 `navigator.intent`，或将 `navigation()` 强转 Fragment | `navigator.intent`、`navigation() as? Fragment` |
+| 凭据与加密 | 硬编码 AES key/salt、Release 允许空密钥继续打包 | base64/明文 key、绕过 M-1 |
+| 下载/缓存 | 新增 `suspend ...: Call<ResponseBody>`、非 2xx 继续写文件，或直接绕过 `MmkvKVStore` 的策略边界 | `DownloadService`、`Call<ResponseBody>`、无 `use {}`、直接 `MMKV` |
+| 资源与 ABI | 跨壳复制资源、修改公共包名/R、删除旧构造器而无迁移桥 | `com.swallow.fly.*`/`com.chivalrous.sdk.*` 破坏性变更 |
+| 新项目坐标 | 新项目引入 `foundation-legacy-compat`，或通过旧库/旧 Manifest 权限污染 `dream-whale` / `flysdk:base`，或在 `foundation-bom` 引入内网私有坐标 | `foundation-legacy-compat`、`com.walle.mobile`、旧库坐标、5 项旧权限 |
+| 沉浸式 API | 新代码使用 `ImmersionBar` | `enableEdgeToEdgeCompat` 未使用、`immersionbar` 新增 |
+
+## 4. 存量处置：只减不增
+
+存量旧代码不要求本轮全部重写，但每次改动必须满足：旧基线不增加、改动范围可定位、替换后契约测试仍绿。推荐替换映射如下：
+
+| 存量模式 | 新功能唯一推荐入口 | 迁移边界 |
+|---|---|---|
+| `ConfigModule` / `ManifestParser` | `FoundationConfigContributor` + Hilt `@IntoSet` + `FoundationConfigBootstrap.installFromHilt` | 3.x 保留旧类并 `@Deprecated`；4.0 移除反射和兼容壳 |
+| `EventBus` 页面事件 | `BaseUiStateViewModel` 的 `Channel<E>` | 页面内事件必须走 Channel；只有跨页面、少量、强类型领域事件才用 `AppEventBus` |
+| `EventBus` 跨页面领域事件 | `AppEventBus.flowOf<T>()` + `collectEvent` | 禁止 `Any` 作为无约束业务载荷 |
+| `EasyPermissions` | `PermissionCompat` / `rememberPermissionLauncher` | 新代码使用 `PermissionResult`，旧权限链路按页面渐进收敛 |
+| `utilcodex` | `toastOnMain`、`DisplayExt`、`AppInfoExt`、`KVStore`、Jetpack | `foundation-legacy-compat` 过渡依赖保留，不向新代码暴露 |
+| `BaseActivity` / `BaseFragment` | `ModernActivity<VB>` / `ModernFragment<VB>` | 只对新页面采用，不强迫存量页面批量重构 |
+| `BaseViewModel` | `@HiltViewModel` + `BaseUiStateViewModel<S,E>` | 状态用 `StateFlow`，一次性事件用 `Channel` |
+| 新项目依赖 | `foundation-bom` + `dream-whale`（或经由 `com.walle.mobile:base:3.0.0-alpha10`） | 严禁新增 `foundation-legacy-compat`（直连与经由 `flysdk:base` 均 100% 干净）；仅老业务项目在各自 `app/build.gradle` 显式引入 |
+| `ImmersionBar` | `EdgeToEdgeExt.enableEdgeToEdgeCompat` | 新页面统一使用 Jetpack edge-to-edge；旧页面按页面迁移 |
+| `BaseRepository` 字段注入 | `@Inject constructor(rm: IRepositoryManager)` | 3.x 保留旧字段/构造器 ABI；新代码一律构造注入 |
+| Retrofit `suspend Call<ResponseBody>` | `suspend fun ...: ResponseBody` | 旧 `downloadFileCall(): Call<ResponseBody>` 仅兼容保留 |
+
+## 5. 真实 API 契约速查
+
+### 5.1 配置贡献者
+
+源码包名：`com.swallow.fly.base.app.config`。
+
+```kotlin
+fun interface FoundationConfigContributor {
+    fun configure(context: Context, builder: FoundationConfig.Builder)
+    val priority: Int
+        get() = 0
+}
+```
+
+Hilt 绑定必须是 `Set<FoundationConfigContributor>`：
+
+```kotlin
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class AppGlobalConfigurationModule {
+    @Binds
+    @IntoSet
+    abstract fun bindGlobalConfiguration(
+        implementation: GlobalConfiguration
+    ): FoundationConfigContributor
+}
+```
+
+### 5.2 权限门面
+
+源码包名：`com.swallow.fly.ext.permission`。
+
+- `PermissionResult.from(requested, grants, shouldShowRationale)`：去重并区分 `granted`、`denied`、`permanentlyDenied`。
+- `PermissionRequester.launch(Array<String>)`、`launch(List<String>)`：回调版。
+- `suspend PermissionRequester.request(Array<String>)`、`request(List<String>)`：协程版。
+- `ComponentActivity.rememberPermissionLauncher(onResult)` 与 `Fragment.rememberPermissionLauncher(onResult)`：必须在注册期调用。
+- `PermissionCompat.appSettingsUri(packageName)`、`appSettingsIntent(context)`、`openAppSettings(context)`、`isPermissionGranted(context, permission)`。
+
+### 5.3 强类型事件
+
+源码包名：`com.swallow.fly.ext.event`。
+
+- `AppEventBus.post(event: Any)`：best-effort、缓冲满可能丢弃。
+- `AppEventBus.tryPost(event: Any): Boolean`：返回 `tryEmit` 结果。
+- `suspend AppEventBus.emit(event: Any)`：可靠挂起发送。
+- `inline fun <reified T : Any> AppEventBus.flowOf(): Flow<T>`：`filterIsInstance<T>()` 强类型过滤。
+- `inline fun <reified T : Any> LifecycleOwner.collectEvent(minActiveState, collector): Job`：`repeatOnLifecycle` 收集。
+- 底层是 `MutableSharedFlow<Any>(extraBufferCapacity = 64)`，无 replay。
+
+### 5.4 扩展函数与属性
+
+源码包名：`com.swallow.fly.ext`。
+
+- `Context.dp2px(Float): Float`、`dp2px(Int): Int`、`sp2px(Float): Float`、`sp2px(Int): Int`。
+- `Context.px2dp(Float): Float`、`px2dp(Int): Int`、`px2sp(Float): Float`。
+- `Context.screenWidth: Int`、`screenHeight: Int`、`screenDensityDpi: Int`。
+- `Context.appVersionName: String`、`appVersionCode: Long`、`isAppDebug: Boolean`。
+
+## 6. CI 与本地执行门禁
+
+### 6.1 必跑命令
+
+```text
+gyps:
+  :foundation-contracts:test
+  :swallow:testDebugUnitTest
+  :foundation-legacy-compat:testDebugUnitTest
+  scripts/publish-central-bundle.ps1 -RepoRoot <repo>   # 仓内打包/干跑校验；Central 上传仅经审批后另行执行
+
+comp-android:
+  :app:testDebugUnitTest
+  :app-material:testDebugUnitTest
+  :app:assembleRelease --dry-run                  # M-1 缺密钥必须 fail-fast
+  :app:dependencyInsight --configuration debugCompileClasspath --dependency com.walle.mobile:base
+```
+
+### 6.2 合入条件
+
+- `kapt` 任务计数为 0。
+- `ArchGuardrailContractTest`、`HiltArchitectureContractTest`、`Wave6QualityContractTest`、`Wave7CapabilityContractTest`、`Wave8CleanSplitContractTest`、`Wave9PurifyContractTest`、`Wave9BasePurifyContractTest`、`Wave10PureKotlinAndHiltContractTest` 全绿。
+- `comp-android` 双壳 routeMap 仍为 `44/36`、同名 `.kt` 仍不超过 509（其他推广仓按仓自建基线，不套用该专属数字）。
+- 基线计数全部满足上限，任何一项增长都阻断 MR。
+- `android_lint` 与 `code-rules` success；凭据扫描不出现真实秘密。
+- M-1 Release、ABI、Storage、Room Migration、双坐标 POM/Manifest/重复类契约均通过。
+
+## 7. smartfactory / LivestockFarmingHub 推广模板
+
+两个多仓项目接入时，先复制契约与守卫，不复制旧 `ConfigModule`。每个壳都应有自己的 contributor 和绑定模块，业务配置保持在业务仓，底座只提供接口与生命周期。
+
+```kotlin
+// package com.example.app
+import android.app.Application
+import android.content.Context
+import com.example.app.BuildConfig
+import com.swallow.fly.base.app.config.FoundationConfig
+import com.swallow.fly.base.app.config.FoundationConfigBootstrap
+import com.swallow.fly.base.app.config.FoundationConfigContributor
+import com.swallow.fly.http.BaseUrl
+import com.swallow.fly.http.crypto.NoOpCryptoProvider
+import com.swallow.fly.http.error.DefaultErrorMapper
+import com.swallow.fly.http.error.ToastErrorDisplayStrategy
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.android.HiltAndroidApp
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
+import javax.inject.Inject
+
+class GlobalConfiguration @Inject constructor() : FoundationConfigContributor {
+    override fun configure(context: Context, builder: FoundationConfig.Builder) {
+        builder
+            .baseurl(object : BaseUrl {
+                override fun url(): HttpUrl? =
+                    "https://example.invalid/".toHttpUrlOrNull()
+            })
+            .isDebug(BuildConfig.DEBUG)
+            .errorMapper(DefaultErrorMapper())
+            .errorDisplayStrategy(ToastErrorDisplayStrategy(context))
+            .cryptoProvider(NoOpCryptoProvider)
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class ExampleConfigurationModule {
+    @Binds
+    @IntoSet
+    abstract fun bindConfiguration(
+        implementation: GlobalConfiguration
+    ): FoundationConfigContributor
+}
+
+@HiltAndroidApp
+class ExampleApplication : Application() {
+    override fun onCreate() {
+        check(FoundationConfigBootstrap.installFromHilt(this)) {
+            "FoundationConfig 安装失败：请检查 contributor 多绑定与 baseurl"
+        }
+        super.onCreate()
+    }
+}
+```
+
+模板使用 `https://example.invalid/` 与 `NoOpCryptoProvider` 作为无敏感信息的可编译示例；生产项目必须改为自己的受保护 BaseUrl/CryptoProvider，并通过 M-1 门禁。**`smartfactory` / `LivestockFarmingHub` 按仓自建基线**：首次接入时分别冻结本仓 routeMap 条数、重复文件数、`ConfigModule 0/0` 与存量守卫数字，不得套用 `comp-android` 专属的 `44/36`、`509`、`EventBus 46/49` 等数字；推广首轮必须保留各仓自建 routeMap 契约、M-1 门禁、`kapt=0`、Storage/Room Migration 和 ABI 契约测试。
+
+## 8. 变更审查清单
+
+- [ ] 新页面是否使用 `ModernActivity`/`ModernFragment` + `BaseUiStateViewModel`？
+- [ ] 页面内事件是否为 `Channel`，跨页面事件是否为明确类型的 `AppEventBus`？
+- [ ] 配置是否通过 `FoundationConfigContributor` 的 `@IntoSet` 绑定？
+- [ ] 是否新增 `ConfigModule`、`ManifestParser`、`EventBus`、`EasyPermissions`、`utilcodex`、字段注入或 `navigator.intent`？
+- [ ] `BaseRepository` 是否使用 `IRepositoryManager` 构造注入和 `safeApiFlow`？
+- [ ] Retrofit 下载是否为 `suspend ...: ResponseBody`？
+- [ ] 路由是否生成 routeMap，Fragment 是否使用 `createFragment<T>()`？
+- [ ] 是否保持 509、46/49、207/193、70/68、73/72、2/2、24/24 全部不增长？
+- [ ] 是否通过 M-1、ABI、Storage、Room Migration、lint、code-rules？
+
+## 9. Wave 8 ~ Wave 10 双坐标、纯 Kotlin 化与 Hilt 收敛守卫
+
+- **新项目彻底干净闭环规则**：新项目**严禁**引入 `foundation-legacy-compat`。现在不仅直连 `io.github.hpuhsp:dream-whale:3.0.0-alpha10` 的新项目干净，**即使经由 `flysdk:base`（`com.walle.mobile:base:3.0.0-alpha10`）创建的新企业项目也是 100% 彻底干净**（无 `foundation-legacy-compat` 传递、无 `utilcodex`/`EventBus`/`EasyPermissions`/`ImmersionBar`、无 5 项敏感 Manifest 权限）；新增 `foundation-legacy-compat` 直接依赖即阻断。
+- **`foundation-bom:3.0.0-alpha10` 纯公网边界**：只管理公网坐标（gyps 自身三坐标 + 公网三方基础设施），彻底移除 `com.walle.mobile:base` 私有坐标（POM 0 命中 `com.walle.mobile`）。
+- **`dream-whale:3.0.0-alpha10` 洁净边界**：彻底剥离 `foundation-legacy-compat`、5 项老库（`eventbus`/`easypermissions`/`utilcodex`/`multidex`/`lifecycle-common-java8`）、`immersionbar`、`org.apache.http.legacy`、`legacy.support.v4`、5 项敏感 Manifest 权限（仅留 `INTERNET` + `ACCESS_NETWORK_STATE`）、14 个老基类/危险壳类与对应 ProGuard 规则；`BaseApplication` 改继承 `android.app.Application`；`PermissionRequester.enqueue` 补齐 `cancelled` 守卫并完成取消与注销清理。
+- **`foundation-legacy-compat:3.0.0-alpha10` 显式背负**：`compileOnly project(':swallow')`（POM 不绑定 `dream-whale`），保包名承接 14 个老基类/壳类（`BaseActivity`/`BaseFragment`/`BaseLazyFragment`/`FastBaseActivity`/`BaseViewModel`/`NonStickyLiveData`/`BaseStateEvent`/`IActivity`/`IFragment`/`ViewBehavior`/`CustomProgressDialog`/`SSLSocketClient`/`storage.FoundationConfig`/`GlobalConfiguration`）、5 项老库 + `immersionbar`、5 项敏感 Manifest 权限与对应 ProGuard 规则；**仅由老业务项目（`comp-android`、`smartfactory`、`LivestockFarmingHub`）在各自 `app/build.gradle` 显式引入**。
+- **Wave 10 Hilt 细节收敛守卫**：`AppModule` / `AppRoomModule` / `RepositoryModule` 3 处冗余 `@Provides` 禁止回流（统一走各自 `@Singleton @Inject constructor` / `@Inject constructor`）；`AppDelegate` 与示例 `app` 3 文件不得添加无效 `@Singleton`；`AppComponent` 保持无 `@Component`/`@Singleton`/`@Component.Builder`，`clean` 后或排除 `build/` 的全工作区 `DaggerAppComponent*` 生成文件数必须为 **0**；`AppDataBaseManager` / `LocalShareResource` 的 `companion object : SingletonHolderSingleArg` 保持 `@Deprecated`（保留 ABI 不删除）。
+- **Wave 10 目标 4 模块 100% 纯 Kotlin 化守卫**：`Preconditions`、`AppManager`、`SSLSocketClient` 已全部转为 Kotlin（`@JvmStatic` 保留 ABI），目标 4 模块（`foundation-contracts`、`swallow`、`foundation-legacy-compat`、`app`）`.java` 源文件数必须为 **0**；未发布的 `base` 模块仍保留 5 个历史 Java widget（不在目标 4 模块范围）。
+- `dream-whale` 与 `foundation-legacy-compat` class 集合基线为 `283/27`，交集必须为 **0**；`dream-whale` 与 `flysdk:base` POM 不得出现 legacy 或老库污染。
+- 新项目沉浸式统一使用 `com.swallow.fly.ext.enableEdgeToEdgeCompat()`（`EdgeToEdgeExt`），不得新增 `ImmersionBar`。
+
+## 10. 配套文档
+
+- [移动端 3.x 基础框架总纲](./MOBILE_FOUNDATION_README.md)
+- [gyps × flysdk 合并与演进路线](./GYPS_FLYSDK_MERGE_AND_EVOLUTION.md)
+- [3.x → 4.x AI Agent 标准化开发参考手册](./AI_AGENT_3X_TO_4X_HANDBOOK.md)
+
+**规则结论：3.x 允许兼容，不允许扩散；允许加法式迁移，不允许把旧债务写进新代码；`3.0.0-alpha10` 起无论直连 `dream-whale` 还是经由 `flysdk:base` 创建的新项目均 100% 彻底干净，且目标 4 模块实现 100% 纯 Kotlin 化（0 `.java`；未发布 `base` 模块 5 个历史 Java widget 不在该范围）。**

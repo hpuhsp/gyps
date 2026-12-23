@@ -104,6 +104,11 @@ class Wave10PureKotlinAndHiltContractTest {
         val baseRepo = read("src/main/java/com/swallow/fly/base/repository/BaseRepository.kt")
         assertTrue("BaseRepository 兼容字段 @Deprecated @Inject repositoryManager 必须保留", baseRepo.contains("repositoryManager"))
         assertTrue("BaseRepository 字段注入必须保留 @Deprecated", baseRepo.contains("@Deprecated"))
+        val holder = read("src/main/java/com/swallow/fly/utils/SingletonHolderSingleArg.kt")
+        assertTrue(
+            "SingletonHolderSingleArg.getInstance 必须标记 @Deprecated，确保调用方稳定触发弃用告警",
+            holder.contains("@Deprecated(\"请通过 Hilt @Inject 获取单例，避免绕过 Hilt 图产生第二实例；4.0 移除\")")
+        )
     }
 
     @Test

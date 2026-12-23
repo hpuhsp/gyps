@@ -5,6 +5,16 @@
 
 [![Jitpack](https://jitpack.io/v/hpuhsp/gyps.svg)](https://jitpack.io/#hpuhsp/gyps)
 
+## 3.x 文档索引（3.0.0-alpha10）
+
+- [移动端基础框架总纲](docs/MOBILE_FOUNDATION_README.md)：三层架构、四件套职责、接入原则与 Wave 10 终态基线
+- [gyps 与 flysdk 合并必要性评估与演进路线](docs/GYPS_FLYSDK_MERGE_AND_EVOLUTION.md)：分治/合并对比、3.x 终态协调事实与 4.0 演进
+- [移动端 3.x 架构守卫规则](docs/GUARDRAIL_RULES_3X.md)：存量冻结基线、红线、CI/本地门禁与推广模板
+- [3.x → 4.x AI Agent 标准化开发参考手册](docs/AI_AGENT_3X_TO_4X_HANDBOOK.md)：声明式启动、UDF、Repository、权限、事件、存储与路由模板
+- [API 兼容性对照](API_COMPATIBILITY.md)：旧坐标迁移与 3.0.0-alpha10 增量说明
+- 模块说明：[swallow](swallow/MODULE.md) · [foundation-contracts](foundation-contracts/MODULE.md) · [foundation-legacy-compat](foundation-legacy-compat/MODULE.md) · [foundation-bom](foundation-bom/MODULE.md)
+- 发布工具：[`scripts/publish-central-bundle.ps1`](scripts/publish-central-bundle.ps1)（本地 staging 打包/校验；Central Portal 上传仅经审批后执行）
+
 ### 主要技术实现
 
 * Retrofit 网络请求

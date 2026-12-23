@@ -1,5 +1,48 @@
 # API 兼容性对照：`com.github.hpuhsp:gyps:1.4.5` → `io.github.hpuhsp:dream-whale:2.0.0-rc.1`
 
+> ## 3.0.0-alpha10（Wave 10）终态增量说明（相对 3.0.0-alpha04）
+>
+> 当前有效终态为 `3.0.0-alpha10`；以下均为已验证的增量变化。原有 `2.0.0-rc.1` / `3.0.0-alpha04` 记录保留在下方作历史对照。
+>
+> ### A. 坐标与发布边界
+> - 四坐标保持 `io.github.hpuhsp:{dream-whale, foundation-contracts, foundation-legacy-compat, foundation-bom}`，`com.swallow.fly.*` 公共包名不变。
+> - **`foundation-bom` 已移除公司内网私有坐标 `com.walle.mobile:base:3.0.0-alpha03` 约束**，当前只保留 **20 条公网 constraints**（gyps 三坐标 + `androidx.startup`/OkHttp/Retrofit/Room/MMKV/Hilt/Glide/TheRouter/EventBus）；生成 POM 0 命中 `com.walle.mobile`。`com.walle.mobile:base` 由 `flysdk` 独立发布并由业务 `libs.versions.toml` 声明。
+> - `foundation-legacy-compat` 与 `dream-whale` 为双独立坐标：`dream-whale` 不再携带 `foundation-legacy-compat`、5 项老库、`immersionbar`、14 个老基类、5 项敏感 Manifest 权限与旧 ProGuard 规则；`foundation-legacy-compat` 以 `compileOnly project(':swallow')` 编译（发布 POM 不绑定 `dream-whale`），老项目须显式同时依赖两坐标。
+>
+> ### B. Hilt 收敛（Wave 5 + Wave 10；ABI 兼容）
+> - Wave 5：`BaseApplication.attachBaseContext` 前置安装不可变 `FoundationConfig` 快照；新增 `FoundationConfigBootstrap`/`FoundationConfigHiltEntryPoint` 与 `@IntoSet` 声明式配置（保留旧 `ConfigModule`/`ManifestParser` 兼容壳）；`RequestInterceptor`、`GlobalHttpHandlerImpl`、`RepositoryManager` 改为构造注入；`BaseRepository` 新增 `IRepositoryManager` 构造注入 seam，旧字段注入兼容壳保留。
+> - 移除 3 处冗余 `@Provides`（统一走各自 `@Singleton @Inject constructor` / `@Inject constructor`）：
+>   - `AppModule.provideRepositoryManager`；
+>   - `AppRoomModule.provideAppDataBaseManager`；
+>   - `RepositoryModule.provideUserInfoRepository`（保留 `provideSharedPreferences`）。
+>   （`AppModule` 保留 `GsonConfiguration` 接口；`AppRoomModule` 保留空模块壳；`RepositoryModule.provideSharedPreferences` 不变。）
+> - 移除无效 `@Singleton`：`AppDelegate` 与示例 `app` 的 `GlobalConfiguration`/`HttpHandlerImpl`/`AppLifecycleImpl`。
+> - `AppComponent`：移除 `@Component(modules = [GlobalConfigModule::class])`、`@Singleton` 与内部 `HiltFactory` 上的 `@Component.Builder`，避免 KSP 继续生成死代码 `DaggerAppComponent`；保留 `@Deprecated interface AppComponent` 与内部 `HiltFactory` 接口及 `@BindsInstance` 方法签名。`DaggerAppComponent*` 生成文件检验口径为 `clean` 后或排除 `build/` 的全工作区扫描（0 个）。
+> - 双轨静态入口 `@Deprecated`：`AppDataBaseManager`、`LocalShareResource` 的 `companion object : SingletonHolderSingleArg` 及 `SingletonHolderSingleArg.getInstance` 标记 `@Deprecated("请通过 Hilt @Inject 获取单例，避免绕过 Hilt 图产生第二实例；4.0 移除")`，保留 ABI；`BaseRepository.@Deprecated @Inject lateinit var repositoryManager` 保留至 4.0。
+>
+> ### C. 纯 Kotlin 化（Wave 10；`@JvmStatic` 保留静态 ABI）
+> - `Preconditions.java` → **`Preconditions.kt`**：`object Preconditions` + `@JvmStatic`；保留 `checkArgument`（3 重载）、`checkState`（3 重载）、`checkNotNull`（3 重载泛型）、`checkElementIndex`（2 重载）、`checkPositionIndex`（2 重载）、`checkPositionIndexes`、`format` 的签名/重载/异常消息语义与参数可空性。
+> - `AppManager.java` → **`AppManager.kt`**：`class AppManager private constructor()` + `companion object`；`const val IS_NOT_ADD_ACTIVITY_LIST`、`@JvmStatic fun getInstance(): AppManager`；保留全部方法签名/可空性/重载（含 `killAll(Class[])`、`killAll(String[])`）与 `@Deprecated interface HandleListener`。
+>   - **`AppManager.TAG`**：迁移为实例级 `@JvmField protected val TAG`（原 Java 源码即为实例 `protected final String TAG`，并非静态常量；保持实例级字段访问语义，无 ABI 破坏）。
+> - `SSLSocketClient.java` → **`SSLSocketClient.kt`**（位于 `foundation-legacy-compat`）：`object SSLSocketClient` + `@JvmStatic` + `@Deprecated` + MITM/中间人安全警告 KDoc；保留 `getSSLSocketFactory`/`getHostnameVerifier`/`getTrustManager` 静态 ABI 与信任全证书行为（仅供兼容，禁止生产使用）。
+> - “100% 纯 Kotlin 化”范围：4 个发布/示例目标模块（`foundation-contracts`、`swallow`、`foundation-legacy-compat`、`app`）`.java` 源文件为 **0**；未发布的 `base` 模块（`com.hsp.resource`，`published:false`）仍保留 5 个历史 Java widget（`BadgeView.java`、`MySegmentTabLayout.java`、`drop/{DropCover,DropFake,DropManager}.java`），不在该范围。
+>
+> ### D. Wave 6 ~ Wave 9 能力与质量增量（摘要）
+> - **Wave 6 质量精炼**：`DownloadService`/`DownloadFileManager` 非 2xx/空 body 与资源关闭修复；MMKV 异常与 `kvMultiProcess`；请求日志限制 256KB；主源码 `!!` 清理（21→0）；R8 规则收窄与裸 `println` 清理；`DateUtils` 线程安全 `ThreadLocal` 缓存。
+> - **Wave 7 现代能力（Additive）**：`PermissionCompat`/`PermissionRequester`（Jetpack `RequestMultiplePermissions`，结构化 `PermissionResult`、`openAppSettings`、取消/注销清理）；`AppEventBus` 强类型 `SharedFlow`；`DisplayExt`、`AppInfoExt`、`ToastExt.toastOnMain`；`ConfigModule`/`ManifestParser` 标 `@Deprecated`（保留反射逻辑，4.0 移除）。
+> - **Wave 8 双坐标剥离**：新增/完善 `EdgeToEdgeExt.enableEdgeToEdgeCompat` 替代 `ImmersionBar`；`BaseApplication` 改继承 `android.app.Application`；`swallow` 5 项敏感权限与旧 ProGuard 规则迁入 `foundation-legacy-compat`；老基类契约测试迁入 legacy；`PermissionRequester` 取消/注销防死锁修复。
+> - **Wave 9 收官净化**：`foundation-bom` 移除 `com.walle.mobile:base`；`PermissionRequester.enqueue` 入口/锁内补 `cancelled` 守卫；`module-manifest` 与 `LegacyCompatMarker` 文案更新为“仅保留 5 项老库 + immersionbar + 14 个老基类”；`flysdk:base` 消除 5 处 `utilcodex` 并移除 `foundation-legacy-compat` 传递（只发布干净单版 `com.walle.mobile:base`）。
+>
+> ### E. 验证基线（3.0.0-alpha10）
+> - `:foundation-contracts:test` 10/10、`:swallow:testDebugUnitTest` 98/98、`:foundation-legacy-compat:testDebugUnitTest` 32/32（gyps 共 140/140）；`:app:compileDebugKotlin`、`:app:assembleRelease`（R8）通过；`kapt=0`；`DaggerAppComponent* = 0`（clean 后或排除 build/）。
+> - `flysdk:base` 43/43（仅版本同步消费 alpha10）；`comp-android` 双壳 105/105 + 39/39（显式双坐标，0 业务源码改动）。
+> - 新项目仅需 `foundation-bom` + `dream-whale`（或 `com.walle.mobile:base`）；老项目显式 `+ foundation-legacy-compat`。
+
+---
+
+> ## 以下为历史记录：2.0.0-rc.1 基线 / 3.0.0-alpha04（Wave 4）增量说明（保留作对照）
+
+
 > ## 3.0.0-alpha04（Wave 4）增量说明（全部 Additive，零破坏）
 >
 > - **新增纯 Kotlin/JVM 模块** `io.github.hpuhsp:foundation-contracts`（`HttpResult`/`BaseResponse`/`HttpError`/`ErrorMapper`/`ErrorDisplayStrategy`/`CryptoProvider`/`NoOpCryptoProvider`/`RetryPolicy`/`KVStore`/`AsyncKeyValueStore`/`StorageNamespace`/`PagingUiState`/`ResponseErrorListener`），**包名不变**；`dream-whale` 通过 `api` 重导出，下游 `import` 零改动。
