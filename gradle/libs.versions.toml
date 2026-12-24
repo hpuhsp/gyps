@@ -2,23 +2,23 @@
 json = "20240303"
 flycotablayout = "3.0.0"
 agp = "9.5.3"
-kotlin = "2.3.21"
-ksp = "2.3.15"
+kotlin = "2.4.21"
+ksp = "2.3.16"
 hilt = "2.61"
 compileSdk = "36"
 targetSdk = "36"
 minSdk = "24"
 jvmTarget = "17"
 room = "2.8.5"
-glide = "5.0.5"
+glide = "5.0.7"
 therouter = "1.4.0-rc1"
 annotation = "1.9.1"
 retrofit = "3.0.0"
 coroutines = "1.10.2"
-lifecycle = "2.9.4"
-activity = "1.8.1"
-navigation = "2.9.5"
-startup = "1.1.1"
+lifecycle = "2.11.1"
+activity = "1.8.2"
+navigation = "2.10.2"
+startup = "1.2.0"
 
 [libraries]
 org-json = { module = "org.json:json", version.ref = "json" }
@@ -40,7 +40,7 @@ hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt"
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
 material = { module = "com.google.android.material:material", version = "1.13.0" }
 md-bottomsheets = { module = "com.afollestad.material-dialogs:bottomsheets", version = "3.3.0" }
-androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.16.0" }
+androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.18.0" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version = "1.7.1" }
 androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version = "1.4.0" }
 androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version = "2.2.1" }
@@ -73,7 +73,7 @@ timber = { module = "com.jakewharton.timber:timber", version = "5.0.1" }
 immersionbar = { module = "com.github.OCNYang.ImmersionBar:immersionbar", version = "3.4.0" }
 easypermissions = { module = "pub.devrel:easypermissions", version = "3.0.0" }
 utilcodex = { module = "com.blankj:utilcodex", version = "1.31.1" }
-mmkv-static = { module = "com.tencent:mmkv-static", version = "2.2.4" }
+mmkv-static = { module = "com.tencent:mmkv-static", version = "2.5.0" }
 pictureselector = { module = "io.github.lucksiege:pictureselector", version = "v2.7.2" }
 brvah = { module = "com.github.CymChad:BaseRecyclerViewAdapterHelper", version = "3.0.4" }
 recyclerview-flexibledivider = { module = "com.github.hpuhsp:RecyclerView-FlexibleDivider", version = "2.0.0" }

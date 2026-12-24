@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Wave 9（gyps 3.0.0-alpha10）收官净化契约测试：
+ * Wave 9（gyps 3.0.0-alpha11）收官净化契约测试：
  * 1) foundation-bom 生成的 POM 不含任何公司内网私有坐标 `com.walle.mobile`；
  * 2) foundation-bom 源码（含 Javadoc/POM description）无 `com.walle.mobile` 残留，且约束自身三坐标 alpha09；
  * 3) Wave 8 审核 Nit：PermissionRequester.enqueue 入口已补 `if (request.cancelled) return` 守卫；
@@ -34,11 +34,11 @@ class Wave9PurifyContractTest {
             coordinates.add("${child("groupId")}:${child("artifactId")}:${child("version")}")
         }
         listOf(
-            "io.github.hpuhsp:dream-whale:3.0.0-alpha10",
-            "io.github.hpuhsp:foundation-contracts:3.0.0-alpha10",
-            "io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha10",
-            "androidx.startup:startup-runtime:1.1.1",
-            "com.squareup.okhttp3:okhttp:5.1.0"
+            "io.github.hpuhsp:dream-whale:3.0.0-alpha11",
+            "io.github.hpuhsp:foundation-contracts:3.0.0-alpha11",
+            "io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha11",
+            "androidx.startup:startup-runtime:1.2.0",
+            "com.squareup.okhttp3:okhttp:5.4.0"
         ).forEach { coordinate ->
             assertTrue("foundation-bom POM 缺少公网坐标约束：$coordinate（实际：$coordinates）", coordinates.contains(coordinate))
         }
@@ -50,7 +50,7 @@ class Wave9PurifyContractTest {
         val bomSource = File("../foundation-bom/build.gradle").readText()
         assertFalse("foundation-bom/build.gradle 不得含 com.walle.mobile（含注释/描述）", bomSource.contains("com.walle.mobile"))
         assertFalse("foundation-bom/build.gradle 不得声明 com.walle.mobile 依赖", bomSource.contains("com.walle.mobile:base"))
-        assertTrue(bomSource.contains("3.0.0-alpha10"))
+        assertTrue(bomSource.contains("3.0.0-alpha11"))
         val manifest = File("../module-manifest.json").readText()
         assertFalse("module-manifest 不得残留 com.walle.mobile", manifest.contains("com.walle.mobile"))
     }
@@ -70,13 +70,13 @@ class Wave9PurifyContractTest {
     @Test
     fun `module-manifest 与 LegacyCompatMarker 描述文案更新且版本 alpha09`() {
         val manifest = File("../module-manifest.json").readText()
-        assertTrue(manifest.contains("\"version\": \"3.0.0-alpha10\""))
+        assertTrue(manifest.contains("\"version\": \"3.0.0-alpha11\""))
         assertTrue(manifest.contains("仅保留 5 项老库 + immersionbar + 14 个老基类"))
         assertTrue(manifest.contains("\"branch\": \"develop\""))
-        assertFalse(manifest.contains("feat/wave10-kotlin-hilt-3.0.0-alpha10"))
+        assertFalse(manifest.contains("feat/wave10-kotlin-hilt-3.0.0-alpha11"))
         val marker = File("../foundation-legacy-compat/src/main/java/com/swallow/fly/legacy/compat/LegacyCompatMarker.kt").readText()
         assertTrue(marker.contains("仅保留 5 项老库 + immersionbar + 14 个老基类"))
-        assertTrue(marker.contains("const val VERSION: String = \"3.0.0-alpha10\""))
+        assertTrue(marker.contains("const val VERSION: String = \"3.0.0-alpha11\""))
         assertFalse(marker.contains("room / glide / retrofit / mmkv"))
     }
 }

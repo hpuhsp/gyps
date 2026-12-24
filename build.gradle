@@ -5,6 +5,8 @@ buildscript {
     }
     dependencies {
         classpath 'cn.therouter:plugin:1.4.0-rc1'
+        // AGP 9.5.3 内置 Kotlin 默认 KGP 为 2.2.10；显式提升到目标 KGP，确保 Android 模块编译器与 Kotlin/AndroidX 2.4 元数据兼容
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21'
     }
 }
 
@@ -22,7 +24,7 @@ tasks.register('packageCentralBundle', Zip) {
     group = 'publishing'
     description = '打包 io/github/hpuhsp/{dream-whale,foundation-bom,foundation-contracts,foundation-legacy-compat} 的 staging 产物为 Central Portal bundle（不上传）'
 
-    def version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha10')
+    def version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha11')
     def stagingDir = layout.buildDirectory.dir('staging-repo')
 
     from(stagingDir) {

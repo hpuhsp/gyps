@@ -10,13 +10,13 @@ plugins {
  * 只装 constraints，不含任何代码/资源/包名，因此不会影响 com.swallow.fly 的 namespace 与 R 归属。
  *
  * 下游用法：
- *   implementation(platform("io.github.hpuhsp:foundation-bom:3.0.0-alpha10"))
+ *   implementation(platform("io.github.hpuhsp:foundation-bom:3.0.0-alpha11"))
  *   implementation("io.github.hpuhsp:dream-whale")            // 无版本号
  *   implementation("io.github.hpuhsp:foundation-contracts")   // 纯 Kotlin 契约（swallow 已重导出）
  *   // 老项目额外显式声明：implementation("io.github.hpuhsp:foundation-legacy-compat")（双独立坐标）
  */
 group = providers.gradleProperty('GROUP').getOrElse('io.github.hpuhsp')
-version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha10')
+version = providers.gradleProperty('VERSION_NAME').getOrElse('3.0.0-alpha11')
 
 // 本地联调阶段（publishToMavenLocal）不执行签名：不读取、不依赖任何签名材料（与 swallow 一致）
 tasks.withType(org.gradle.plugins.signing.Sign).configureEach {
@@ -30,14 +30,14 @@ javaPlatform {
 dependencies {
     constraints {
         //========================= 双核 + 契约 =========================//
-        api 'io.github.hpuhsp:dream-whale:3.0.0-alpha10'
-        api 'io.github.hpuhsp:foundation-contracts:3.0.0-alpha10'
-        api 'io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha10'
-        api 'androidx.startup:startup-runtime:1.1.1'
+        api 'io.github.hpuhsp:dream-whale:3.0.0-alpha11'
+        api 'io.github.hpuhsp:foundation-contracts:3.0.0-alpha11'
+        api 'io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha11'
+        api 'androidx.startup:startup-runtime:1.2.0'
 
         //========================= 网络 =========================//
-        api 'com.squareup.okhttp3:okhttp:5.1.0'
-        api 'com.squareup.okhttp3:logging-interceptor:5.1.0'
+        api 'com.squareup.okhttp3:okhttp:5.4.0'
+        api 'com.squareup.okhttp3:logging-interceptor:5.4.0'
         api 'com.squareup.retrofit2:retrofit:3.0.0'
         api 'com.squareup.retrofit2:converter-gson:3.0.0'
 
@@ -46,13 +46,13 @@ dependencies {
         api 'androidx.room:room-ktx:2.8.5'
         api 'androidx.room:room-compiler:2.8.5'
         api 'androidx.room:room-testing:2.8.5'
-        api 'com.tencent:mmkv-static:2.2.4'
+        api 'com.tencent:mmkv-static:2.5.0'
 
         //========================= DI / 图片 / 路由 / 事件 =========================//
         api 'com.google.dagger:hilt-android:2.61'
         api 'com.google.dagger:hilt-compiler:2.61'
-        api 'com.github.bumptech.glide:glide:5.0.5'
-        api 'com.github.bumptech.glide:ksp:5.0.5'
+        api 'com.github.bumptech.glide:glide:5.0.7'
+        api 'com.github.bumptech.glide:ksp:5.0.7'
         api 'cn.therouter:router:1.4.0-rc1'
         api 'cn.therouter:apt:1.4.0-rc1'
         api 'org.greenrobot:eventbus:3.3.1'
