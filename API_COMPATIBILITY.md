@@ -1,8 +1,47 @@
 # API 兼容性对照：`com.github.hpuhsp:gyps:1.4.5` → `io.github.hpuhsp:dream-whale:2.0.0-rc.1`
 
-> ## 3.0.0-alpha10（Wave 10）终态增量说明（相对 3.0.0-alpha04）
+> ## 3.0.0-alpha11（Wave 11）终态增量说明（相对 3.0.0-alpha10）
 >
-> 当前有效终态为 `3.0.0-alpha10`；以下均为已验证的增量变化。原有 `2.0.0-rc.1` / `3.0.0-alpha04` 记录保留在下方作历史对照。
+> 当前有效终态为 `3.0.0-alpha11`；以下为 Wave 11 已验证的增量变化，Wave 10 及更早记录保留在下方作历史对照。
+>
+> ### A. 三仓基线与发布事实
+> - `gyps`：`3.0.0-alpha11` 四坐标 `io.github.hpuhsp:{dream-whale, foundation-contracts, foundation-legacy-compat, foundation-bom}` 已于 Maven Central `PUBLISHED`（deployment `d302b4e1-042f-4f2a-bb2d-0c8e2a7ebd8c`）；`origin/develop` = `546e4b6a461b5f400f98ff14095c89c694665b4e`，附注 Tag `3.0.0-alpha11`（对象 `b81ec0e86fccaae577aeabe5ac5598c40468abb8`）；`master` 保持 `0de02b1de51e79add9ff0e6c071a736b5acf5c7a` 未触碰；repo1 四坐标 13 个核心产物全部 HTTP 200，`foundation-bom-3.0.0-alpha11.pom` 0 命中 `com.walle.mobile`（20 条公网约束）。
+> - `flysdk`：`develop` = `b587a096bd2e9d966cc85435f24fa05a396f0425`（MR `!13`，Tag `canary/3.0.0-alpha11`，对象 `c407f4d6819550bc7123535ac4e40f35763fe418`）；`com.walle.mobile:base:3.0.0-alpha11` 已发布 GitLab Package Registry（project 30，package `54`，12 文件，匿名 pom/aar HTTP 200）；POM `foundation-legacy-compat` 与 `fastjson` 均 0 命中；源码 0 处 `com.alibaba.fastjson` 引用，已移除 `api(libs.fastjson)` 与 `fastjson = 1.2.48`；`:base` 43/43、`:app:compileDebugKotlin` 通过，`kapt=0`。
+> - `comp-android`：`develop` = `18f4cf849a8f0a27bd6afa7e9809369eca44ec17`（MR `!30`，Pipeline `18415` `success`，400s）；`--refresh-dependencies` 下 `:app` 105/105 + `:app-material` 39/39，双壳 `lintDebug`/`assembleDebug` 通过，`kapt=0`、routeMap `44/36`、M-1 门禁通过，0 业务源码改动；`master` 保持 `d917ece26d8fa8dc54df7a186a26e0d023e96a69` 未触碰。
+>
+> ### B. Wave 11 工具链与核心依赖矩阵
+>
+> | 组件 | 锁定版本 | 说明 |
+> |---|---|---|
+> | Kotlin (KGP) | **2.4.21** | AGP 9.5.3 内置 Kotlin 默认 KGP 为 2.2.10（无法读取 Kotlin 2.4 元数据），gyps/flysdk/comp-android 根 `buildscript` 均显式加入 `org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21` |
+> | KSP | **2.3.16** | Maven Central 最新稳定（无 2.4.x）；Hilt/Room/Glide/TheRouter KSP 全过 |
+> | AGP / Gradle / JDK | **9.5.3 / 9.6.0 / 21** | compileSdk/targetSdk 36，minSdk 24，JVM target 17 |
+> | lifecycle | **2.11.1** | 与 compileSdk 36 兼容 |
+> | startup-runtime | **1.2.0** | `foundation-bom` 约束 |
+> | navigation | **2.10.2** | 与 compileSdk 36 兼容 |
+> | MMKV | **2.5.0** | 已核验 API/ProGuard/SO（arm64-v8a、x86_64）与 `MmkvSharedPreferencesAdapter` 兼容，无需代码改动 |
+> | activity-ktx | **1.8.2（降级）** | 1.9.0 起 Kotlin 重写使 `ComponentActivity.onNewIntent(Intent)` 参数非空，破坏 comp-android 现有 `override fun onNewIntent(Intent?)`；1.8.2 是零割裂下最高可用稳定版 |
+> | core-ktx | **1.18.0（降级）** | 1.19.x/1.20.0 AAR `minCompileSdk=37`；1.18.0 为 compileSdk 36 下最高稳定版 |
+> | okhttp / logging-interceptor | **5.4.0（降级）** | `okhttp-android` 5.5.0/5.5.1 `minCompileSdk=37`；5.4.0 为 compileSdk 36 下最高稳定版；`foundation-bom` 引用已同步 |
+> | glide / glide-ksp / okhttp3-integration | **5.0.7（降级）** | 5.0.9/5.0.10 AAR `minCompileSdk=37`；5.0.7 为 compileSdk 36 下最高稳定版 |
+>
+> ### C. Wave 11 兼容性边界与能力变更
+> - **公共 API/ABI**：四坐标公共包名、类/方法签名、`foundation-legacy-compat` 双坐标边界均保持不变；无删除或重命名；`module-manifest.json` 的 `version` 与 `toolchain.{kotlin,ksp}` 同步为 `3.0.0-alpha11` / `2.4.21` / `2.3.16`，`branch` 保持 `develop`。
+> - **降级说明**：compileSdk 36 维持不变，`activity-ktx` 1.8.2、`core-ktx` 1.18.0、`okhttp/logging-interceptor` 5.4.0、`glide/ksp` 5.0.7 均为满足“compileSdk 36 + 下游零源码改动”的最高可用稳定版；后续升 compileSdk 37 时可恢复目标版本 1.13.x / 1.20.0 / 5.5.1 / 5.0.10，但须同步适配 `onNewIntent(Intent)` 非空签名。
+> - **MMKV 2.5.0**：`minCompileSdk=23`；SO 架构仍为 arm64-v8a/x86_64；`proguard.txt` 保留规则为 2.2.4 超集（新增 `onMMKVContentLoadSuccessfully` keep）；gyps 调用面全部 API（`getRootDir`/`initialize`/`mmkvWithID`/`encode`/`decode*`/`containsKey`/`allKeys`/`removeValueForKey`/`clearAll` 等）签名不变，仅 `reKey`/`checkReSetCryptKey`/`close` 修饰符变化且未被 gyps 使用。
+> - **flysdk fastjson 移除**：`base` 不再通过 `api(libs.fastjson)` 传递 `com.alibaba:fastjson:1.2.48`；下游 `comp-android` 0 业务源码改动即通过全量测试与构建；如仍有下游隐式使用，需由该下游自行显式声明或迁移到 Gson/其他 JSON 方案。
+>
+> ### D. 验证基线（3.0.0-alpha11）
+> - gyps：`:foundation-contracts:test` 10/10、`:swallow:testDebugUnitTest` 98/98、`:foundation-legacy-compat:testDebugUnitTest` 32/32（共 140/140）；`:app:compileDebugKotlin`、`:app:assembleRelease`（R8）通过；`kapt=0`；全工作区（含 `build/`）`DaggerAppComponent* = 0`；发布脚本干跑 bundle 711,932 bytes（4 POM 均 alpha11、0 `com.walle.mobile`）。
+> - flysdk：`:base` 43/43、`:app:compileDebugKotlin` 通过、`kapt=0`；`base` 生成 POM 0 命中 `foundation-legacy-compat` 与 `fastjson`，版本 3 命中 `3.0.0-alpha11`。
+> - comp-android：`:app` 105/105 + `:app-material` 39/39（`--refresh-dependencies`，11m32s）；双壳 `lintDebug`/`assembleDebug`（4m23s）；`kapt=0`；routeMap `44/36`；M-1 通过；dependencyInsight 解析 `base/bom/dream-whale` 均 `3.0.0-alpha11`、`okhttp 5.4.0`，无 `fastjson`。
+> - 三仓合计仍为 **327/327** 全绿；Wave 11 未新增契约测试，仅同步工具链/依赖、版本断言与 POM fastjson 断言。
+>
+> ---
+>
+> ## 3.0.0-alpha10（Wave 10）增量说明（历史保留，相对 3.0.0-alpha04）
+>
+> 以下为 Wave 10 已验证的增量变化（当前有效终态已由上方 `3.0.0-alpha11` 替代）。原有 `2.0.0-rc.1` / `3.0.0-alpha04` 记录保留在下方作历史对照。
 >
 > ### A. 坐标与发布边界
 > - 四坐标保持 `io.github.hpuhsp:{dream-whale, foundation-contracts, foundation-legacy-compat, foundation-bom}`，`com.swallow.fly.*` 公共包名不变。

@@ -36,8 +36,8 @@ dependencies {
         api 'androidx.startup:startup-runtime:1.2.0'
 
         //========================= 网络 =========================//
-        api 'com.squareup.okhttp3:okhttp:5.4.0'
-        api 'com.squareup.okhttp3:logging-interceptor:5.4.0'
+        api "com.squareup.okhttp3:okhttp:${libs.versions.okhttp.get()}"
+        api "com.squareup.okhttp3:logging-interceptor:${libs.versions.okhttp.get()}"
         api 'com.squareup.retrofit2:retrofit:3.0.0'
         api 'com.squareup.retrofit2:converter-gson:3.0.0'
 

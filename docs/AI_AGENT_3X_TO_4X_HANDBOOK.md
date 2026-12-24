@@ -1,32 +1,50 @@
 # 3.x → 4.x AI Agent 标准化开发参考手册
 
-> 面向 AI Coding Agent 与 Android 工程师。本文只推荐已在三仓基线中验证过的写法；遇到未覆盖 API，先查 `MODULE.md`、`module-manifest.json`、`API_COMPATIBILITY.md` 与契约测试，不凭经验猜接口。当前有效基线为 Wave 10 `3.0.0-alpha10`（Hilt 细节收敛 + 目标 4 模块 100% 纯 Kotlin 化终态）。
+> 面向 AI Coding Agent 与 Android 工程师。本文只推荐已在三仓基线中验证过的写法；遇到未覆盖 API，先查 `MODULE.md`、`module-manifest.json`、`API_COMPATIBILITY.md` 与契约测试，不凭经验猜接口。当前有效基线为 Wave 11 `3.0.0-alpha11`（工具链与核心依赖最新稳定版对齐：Kotlin 2.4.21 / KSP 2.3.16 / AndroidX / OkHttp 5.4.0 / Glide 5.0.7 / MMKV 2.5.0；延续 Wave 10 Hilt 细节收敛 + 目标 4 模块 100% 纯 Kotlin 化终态）。
 
 ## 1. 当前三仓基线
 
 | 仓库 | 当前基线 | 关键交付 | 单测 |
 |---|---|---|---:|
-| `gyps` | `3.0.0-alpha10`，`develop@c34a125e3429d2e8208475acea195a267e80ab65`，Tag `3.0.0-alpha10`（`6985a4e8`） | 四坐标 Central `PUBLISHED`（deployment `e4d9d64f-bc48-40a6-8fb8-a488379f3241`）；Hilt 细节收敛（移除 3 处冗余 `@Provides`、清理无效 `@Singleton`、消除死代码 `DaggerAppComponent`、双轨静态入口标 `@Deprecated`）；目标 4 模块 100% 纯 Kotlin 化（0 `.java`）；`Wave10PureKotlinAndHiltContractTest` 5 项 | `10 + 98 + 32 = 140` |
-| `flysdk` | `develop@fa894d56264fbb7120b5551a3fae503b9e116470`，MR `!12`，package `53`，Tag `canary/3.0.0-alpha10` | `com.walle.mobile:base:3.0.0-alpha10`（POM 0 命中 `foundation-legacy-compat`）；0 业务源码改动 | `43` |
-| `comp-android` | `develop@5abac77761b500319fe2476eaa33c53afb5ad777`，MR `!29`，Pipeline `18059` | 升 `3.0.0-alpha10`，双壳显式保留 `foundation-legacy-compat`；routeMap `44/36`、M-1 门禁 | `105 + 39 = 144` |
-| **合计** | — | 三仓 `3.0.0-alpha10`、`kapt=0`、CI/契约门禁全绿 | **327** |
+| `gyps` | `3.0.0-alpha11`，`develop@546e4b6a461b5f400f98ff14095c89c694665b4e`，Tag `3.0.0-alpha11`（`b81ec0e8`） | 四坐标 Central `PUBLISHED`（deployment `d302b4e1-042f-4f2a-bb2d-0c8e2a7ebd8c`，repo1 13/13 HTTP 200）；Wave 11 对齐工具链与核心依赖（Kotlin 2.4.21 + 根 KGP 2.4.21、KSP 2.3.16、lifecycle 2.11.1、startup 1.2.0、navigation 2.10.2、MMKV 2.5.0、activity 1.8.2、core-ktx 1.18.0、okhttp 5.4.0、glide 5.0.7）；延续 Hilt 细节收敛与目标 4 模块 100% 纯 Kotlin 化（0 `.java`）；`Wave10PureKotlinAndHiltContractTest` 5 项 | `10 + 98 + 32 = 140` |
+| `flysdk` | `develop@b587a096bd2e9d966cc85435f24fa05a396f0425`，MR `!13`，package `54`，Tag `canary/3.0.0-alpha11` | `com.walle.mobile:base:3.0.0-alpha11`（POM 0 命中 `foundation-legacy-compat` 与 `fastjson`）；移除源码 0 引用的 `fastjson:1.2.48`；0 业务源码改动；`:app:compileDebugKotlin` 通过 | `43` |
+| `comp-android` | `develop@18f4cf849a8f0a27bd6afa7e9809369eca44ec17`，MR `!30`，Pipeline `18415` | 升 `3.0.0-alpha11` 并对齐 Kotlin 2.4.21 / KSP 2.3.16 / Glide 5.0.7 + 根 buildscript KGP 2.4.21；双壳显式保留 `foundation-legacy-compat`；routeMap `44/36`、M-1 门禁；`--refresh-dependencies` 全绿 | `105 + 39 = 144` |
+| **合计** | — | 三仓 `3.0.0-alpha11`、`kapt=0`、CI/契约门禁全绿 | **327** |
 
-门禁测试的标准名称为：`HiltArchitectureContractTest`、`Wave6QualityContractTest`、`Wave7CapabilityContractTest`、`Wave8CleanSplitContractTest`、`Wave9PurifyContractTest`、`Wave9BasePurifyContractTest`、`Wave10PureKotlinAndHiltContractTest`、`ArchGuardrailContractTest`。其中 `ArchGuardrailContractTest` 在 `:app` 与 `:app-material` 各有一份；下游 Pipeline `18059` 的 `android_lint` 与 `code-rules` 必须成功。
+门禁测试的标准名称为：`HiltArchitectureContractTest`、`Wave6QualityContractTest`、`Wave7CapabilityContractTest`、`Wave8CleanSplitContractTest`、`Wave9PurifyContractTest`、`Wave9BasePurifyContractTest`、`Wave10PureKotlinAndHiltContractTest`、`ArchGuardrailContractTest`。其中 `ArchGuardrailContractTest` 在 `:app` 与 `:app-material` 各有一份；下游 Pipeline `18415` 的 `android_lint` 与 `code-rules` 必须成功。
 
-`smartfactory` 与 `LivestockFarmingHub` 是下一批多仓推广对象。新项目只复制本手册的声明式启动、UDF、构造注入和契约测试模板，并只引 `foundation-bom` + `dream-whale`（或经由 `com.walle.mobile:base:3.0.0-alpha10`）；不得引入 `foundation-legacy-compat`、旧 `ConfigModule`、反射 Manifest 配置或双壳存量债务。首轮验收按仓自建基线：`ConfigModule` 保持 `0/0`，routeMap、重复文件与存量守卫数字首次接入时由各仓自行冻结，不套用 `comp-android` 专属的 `44/36`、`509`、`EventBus 46/49` 等数字；同时保留 M-1 和 `kapt=0` 守卫。
+`smartfactory` 与 `LivestockFarmingHub` 是下一批多仓推广对象。新项目只复制本手册的声明式启动、UDF、构造注入和契约测试模板，并只引 `foundation-bom` + `dream-whale`（或经由 `com.walle.mobile:base:3.0.0-alpha11`）；不得引入 `foundation-legacy-compat`、旧 `ConfigModule`、反射 Manifest 配置或双壳存量债务。首轮验收按仓自建基线：`ConfigModule` 保持 `0/0`，routeMap、重复文件与存量守卫数字首次接入时由各仓自行冻结，不套用 `comp-android` 专属的 `44/36`、`509`、`EventBus 46/49` 等数字；同时保留 M-1 和 `kapt=0` 守卫。
 
-### 1.1 Wave 8 ~ Wave 10 双独立坐标、纯 Kotlin 化与 Hilt 收敛规则
+### 1.1 Wave 8 ~ Wave 11 双独立坐标、纯 Kotlin 化、Hilt 收敛与工具链对齐规则
 
 | 坐标 | 新项目策略 | 老项目策略 |
 |---|---|---|
-| `io.github.hpuhsp:dream-whale:3.0.0-alpha10` | **干净核心坐标**：彻底剥离 `foundation-legacy-compat`、5 项老库（`eventbus`/`easypermissions`/`utilcodex`/`multidex`/`lifecycle-common-java8`）、`immersionbar`、`org.apache.http.legacy`、`legacy.support.v4`、5 项敏感 Manifest 权限（仅留 `INTERNET` + `ACCESS_NETWORK_STATE`）、14 个老基类/危险壳类与对应 ProGuard 规则；`BaseApplication` 改继承 `android.app.Application`，新增 `EdgeToEdgeExt` 并补齐 `PermissionRequester.enqueue` `cancelled` 守卫；Wave 10 完成 Hilt 细节收敛与目标 4 模块 100% 纯 Kotlin 化（0 `.java`；`DaggerAppComponent*` clean 后或排除 `build/` 为 0） | 与 legacy 坐标显式并列使用 |
-| `com.walle.mobile:base:3.0.0-alpha10` | **干净企业门面坐标**：Wave 9 已消除 `:base` 内 5 处 `utilcodex` 并彻底移除 `api(libs.foundation.legacy.compat)`（POM 0 命中）；Wave 10 升级 `3.0.0-alpha10`（package `53`）；**即使经由 `flysdk:base` 创建的新企业项目也是 100% 彻底干净** | 与 `foundation-legacy-compat` 显式并列使用 |
-| `io.github.hpuhsp:foundation-bom:3.0.0-alpha10` | **纯公网 BOM**：只管理公网坐标（gyps 自身三坐标 + 公网三方基础设施），POM 0 命中 `com.walle.mobile` | 同左 |
-| `io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha10` | **严禁引入** | **仅由老业务项目（`comp-android`、`smartfactory`、`LivestockFarmingHub`）在各自 `app/build.gradle` 显式引入**，承接 14 个保包名老基类/壳类（含已纯 Kotlin 化的 `SSLSocketClient`）、5 项老库 + `immersionbar`、5 项敏感 Manifest 权限与对应 ProGuard 规则 |
+| `io.github.hpuhsp:dream-whale:3.0.0-alpha11` | **干净核心坐标**：彻底剥离 `foundation-legacy-compat`、5 项老库（`eventbus`/`easypermissions`/`utilcodex`/`multidex`/`lifecycle-common-java8`）、`immersionbar`、`org.apache.http.legacy`、`legacy.support.v4`、5 项敏感 Manifest 权限（仅留 `INTERNET` + `ACCESS_NETWORK_STATE`）、14 个老基类/危险壳类与对应 ProGuard 规则；`BaseApplication` 改继承 `android.app.Application`，新增 `EdgeToEdgeExt` 并补齐 `PermissionRequester.enqueue` `cancelled` 守卫；Wave 10 完成 Hilt 细节收敛与目标 4 模块 100% 纯 Kotlin 化（0 `.java`；`DaggerAppComponent*` clean 后或排除 `build/` 为 0） | 与 legacy 坐标显式并列使用 |
+| `com.walle.mobile:base:3.0.0-alpha11` | **干净企业门面坐标**：Wave 9 已消除 `:base` 内 5 处 `utilcodex` 并彻底移除 `api(libs.foundation.legacy.compat)`（POM 0 命中）；Wave 11 升级 `3.0.0-alpha11`（package `54`，MR `!13`，`develop@b587a096`，移除 `fastjson:1.2.48`，POM `foundation-legacy-compat`/`fastjson` 均 0 命中）；**即使经由 `flysdk:base` 创建的新企业项目也是 100% 彻底干净** | 与 `foundation-legacy-compat` 显式并列使用 |
+| `io.github.hpuhsp:foundation-bom:3.0.0-alpha11` | **纯公网 BOM**：只管理公网坐标（gyps 自身三坐标 + 公网三方基础设施），POM 0 命中 `com.walle.mobile` | 同左 |
+| `io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha11` | **严禁引入** | **仅由老业务项目（`comp-android`、`smartfactory`、`LivestockFarmingHub`）在各自 `app/build.gradle` 显式引入**，承接 14 个保包名老基类/壳类（含已纯 Kotlin 化的 `SSLSocketClient`）、5 项老库 + `immersionbar`、5 项敏感 Manifest 权限与对应 ProGuard 规则 |
 
-`foundation-legacy-compat` 以 `compileOnly project(':swallow')` 编译，发布 POM 不绑定 `dream-whale`；老项目必须显式声明。`dream-whale` Manifest 仅保留 `INTERNET`、`ACCESS_NETWORK_STATE` 与 `FoundationAppStartupInitializer`，旧权限与旧 ProGuard 规则均由 legacy 坐标承接。现在不仅直连 `dream-whale` 的新项目干净，经由 `flysdk:base`（`com.walle.mobile:base:3.0.0-alpha10`）创建的新企业项目也 100% 彻底干净；新项目**严禁**引入 `foundation-legacy-compat`，沉浸式统一使用 `com.swallow.fly.ext.enableEdgeToEdgeCompat()`（`EdgeToEdgeExt`，替代 `ImmersionBar`）。
+`foundation-legacy-compat` 以 `compileOnly project(':swallow')` 编译，发布 POM 不绑定 `dream-whale`；老项目必须显式声明。`dream-whale` Manifest 仅保留 `INTERNET`、`ACCESS_NETWORK_STATE` 与 `FoundationAppStartupInitializer`，旧权限与旧 ProGuard 规则均由 legacy 坐标承接。现在不仅直连 `dream-whale` 的新项目干净，经由 `flysdk:base`（`com.walle.mobile:base:3.0.0-alpha11`）创建的新企业项目也 100% 彻底干净（`fastjson:1.2.48` 已彻底移除）；新项目**严禁**引入 `foundation-legacy-compat`，沉浸式统一使用 `com.swallow.fly.ext.enableEdgeToEdgeCompat()`（`EdgeToEdgeExt`，替代 `ImmersionBar`）。
 
 > **口径说明**：①「目标 4 模块 100% 纯 Kotlin 化（0 `.java`）」仅指 `foundation-contracts`、`swallow`、`foundation-legacy-compat`、`app`；未发布 `base` 模块仍保留 5 个历史 Java widget（`BadgeView.java`、`MySegmentTabLayout.java`、`drop/{DropCover,DropFake,DropManager}.java`）。②`DaggerAppComponent* = 0` 以 `clean` 后或排除 `build/` 的全工作区扫描为准。③下文涉及 `44/36`、`509`、`EventBus 46/49` 等数字均为 `comp-android` 专属基线；`smartfactory` / `LivestockFarmingHub` 推广时按仓自建基线。
+
+### 1.2 Wave 11 工具链与核心依赖矩阵
+
+| 组件 | 版本 | 说明 |
+|---|---|---|
+| Kotlin (KGP) | **2.4.21** | AGP 9.5.3 内置 Kotlin 默认 KGP 2.2.10 无法读取 Kotlin 2.4 元数据；gyps / flysdk / comp-android 根 `buildscript` 均显式 `classpath org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21` |
+| KSP | **2.3.16** | Maven Central 最新稳定（无 2.4.x）；Hilt / Room / Glide / TheRouter 注解处理全过 |
+| AGP / Gradle / JDK | **9.5.3 / 9.6.0 / 21** | JVM target 17，compileSdk/targetSdk 36，minSdk 24 |
+| lifecycle | **2.11.1** | 与 compileSdk 36 兼容 |
+| startup-runtime | **1.2.0** | BOM 约束，`FoundationAppStartupInitializer` 使用 |
+| navigation | **2.10.2** | 与 compileSdk 36 兼容 |
+| MMKV | **2.5.0** | API / ProGuard（保留规则为 2.2.4 超集）/ SO（arm64-v8a、x86_64）专项核验兼容，`MmkvSharedPreferencesAdapter` 无需改动 |
+| activity-ktx | **1.8.2（降级）** | 1.9.0 起 Kotlin 重写使 `ComponentActivity.onNewIntent(Intent)` 参数非空，破坏 `comp-android` 现有 `override fun onNewIntent(Intent?)`；1.8.2 是零割裂下最高可用稳定版 |
+| core-ktx | **1.18.0（降级）** | 1.19.x/1.20.0 AAR `minCompileSdk=37`；1.18.0 是 compileSdk 36 下最高稳定版 |
+| okhttp / logging-interceptor | **5.4.0（降级）** | `okhttp-android` 5.5.0/5.5.1 `minCompileSdk=37`；5.4.0 是 compileSdk 36 下最高稳定版；`foundation-bom` 20 条约束已同步 |
+| glide / glide-ksp / okhttp3-integration | **5.0.7（降级）** | 5.0.9/5.0.10 AAR `minCompileSdk=37`；5.0.7 是 compileSdk 36 下最高稳定版 |
+
+> Wave 11 三仓验证基线：gyps 140/140（10+98+32）、flysdk base 43/43、comp-android 105/39，合计仍为 **327/327**；Wave 11 未新增契约测试，仅同步工具链/依赖与版本断言。
 
 ## 2. AI Agent 写代码的总规则
 
@@ -378,7 +396,7 @@ TheRouterCompat.build(uri).navigation(this)
 
 ## 8. 3.x → 4.x 平滑演进
 
-4.0 计划在 `3.0.0-alpha10` 已完成 `foundation-legacy-compat` 独立剥离、`foundation-bom` 纯公网化、`flysdk:base` 脱钩、Hilt 细节收敛及目标 4 模块 100% 纯 Kotlin 化的基础上，进一步下线 `foundation-legacy-compat` 兼容坐标、拆分 `swallow` 子模块、去除 `ManifestParser` 反射，并逐步切换 `kotlinx.serialization`。以下写法可直接或低成本过渡：
+4.0 计划在 `3.0.0-alpha11`（延续 alpha10 的 `foundation-legacy-compat` 独立剥离、`foundation-bom` 纯公网化、`flysdk:base` 脱钩、Hilt 细节收敛及目标 4 模块 100% 纯 Kotlin 化，并完成 Wave 11 工具链与依赖对齐）基础上，进一步下线 `foundation-legacy-compat` 兼容坐标、拆分 `swallow` 子模块、去除 `ManifestParser` 反射，并逐步切换 `kotlinx.serialization`。以下写法可直接或低成本过渡：
 
 | 3.x 写法 | 4.x 预期 | 迁移成本 |
 |---|---|---|
@@ -409,7 +427,7 @@ TheRouterCompat.build(uri).navigation(this)
 - [ ] 存储使用 `KVStore`/Room suspend DAO，迁移有 schema 和行为测试，不使用 destructive migration。
 - [ ] 路由没有 `navigator.intent`、`@JvmField` 或 `navigation() as? Fragment`，routeMap 可生成且 path 唯一。
 - [ ] comp-android 双壳基线未增长（其他推广仓按仓自建基线）：`ConfigModule 0/0`、`GlobalConfigModule 0/0`、`EventBus 46/49`、`EasyPermissions 207/193`、`utilcodex 70/68`、`BaseActivity 73/72`、`BaseFragment 2/2`、`BaseViewModel 24/24`、重复文件 509；`smartfactory`/`LivestockFarmingHub` 不得套用这些专属数字。
-- [ ] 新项目只声明 `foundation-bom` + `dream-whale`（或 `com.walle.mobile:base:3.0.0-alpha10`），未引入 `foundation-legacy-compat`；老业务项目（`comp-android`、`smartfactory`、`LivestockFarmingHub`）在各自 `app/build.gradle` 显式引入。
+- [ ] 新项目只声明 `foundation-bom` + `dream-whale`（或 `com.walle.mobile:base:3.0.0-alpha11`），未引入 `foundation-legacy-compat`；老业务项目（`comp-android`、`smartfactory`、`LivestockFarmingHub`）在各自 `app/build.gradle` 显式引入。
 - [ ] `dream-whale`/legacy class 集合为 `283/27` 且交集为 0，`dream-whale` 与 `flysdk:base` POM 无 legacy 与老库污染，`foundation-bom` POM 0 命中 `com.walle.mobile`；目标 4 模块 `.java` 数为 0（未发布 `base` 模块 5 个历史 Java widget 不在其内）、`DaggerAppComponent*` clean 后或排除 `build/` 为 0；沉浸式使用 `enableEdgeToEdgeCompat`。
 - [ ] `kapt=0`、ABI/Route/Storage/Room/M-1 契约、`android_lint`、`code-rules` 全部通过。
 - [ ] diff、日志、测试输出和文档没有真实密钥、Token、密码或内网敏感配置。
