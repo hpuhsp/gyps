@@ -24,23 +24,23 @@ class TimeoutCallAdapterFactory : CallAdapter.Factory() {
         annotations: Array<out Annotation>,
         retrofit: Retrofit
     ): CallAdapter<*, *>? {
-        val timeout = annotations.firstOrNull { it is Timeout } as? Timeout
-        val delegate = retrofit.nextCallAdapter(this, returnType, annotations)
-
         if (getRawType(returnType) != Call::class.java) {
             return null
         }
+        val timeout = annotations.firstOrNull { it is Timeout } as? Timeout
+        val delegate = retrofit.nextCallAdapter(this, returnType, annotations)
 
         return object : CallAdapter<Any, Call<Any>> {
             override fun responseType(): Type {
                 return delegate.responseType()
             }
 
+            @Suppress("UNCHECKED_CAST")
             override fun adapt(call: Call<Any>): Call<Any> {
                 if (timeout != null) {
                     call.timeout().timeout(timeout.value, timeout.unit)
                 }
-                return call
+                return (delegate as CallAdapter<Any, Call<Any>>).adapt(call)
             }
         }
     }

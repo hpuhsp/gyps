@@ -8,7 +8,7 @@
     "io.github.hpuhsp:foundation-legacy-compat",
     "io.github.hpuhsp:foundation-bom"
   ],
-  "version": "3.0.0-alpha11",
+  "version": "3.0.0-alpha12",
   "branch": "develop",
   "toolchain": {
     "gradle": "9.6.0",

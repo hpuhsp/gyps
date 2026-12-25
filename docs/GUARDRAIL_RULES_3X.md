@@ -1,6 +1,6 @@
 # 移动端 3.x 架构守卫规则文档
 
-> 适用基线：`gyps 3.0.0-alpha11`（`develop@546e4b6a461b5f400f98ff14095c89c694665b4e`，Tag `3.0.0-alpha11` `b81ec0e8`，Central `d302b4e1-042f-4f2a-bb2d-0c8e2a7ebd8c`）、`flysdk` `develop@b587a096bd2e9d966cc85435f24fa05a396f0425`（`com.walle.mobile:base:3.0.0-alpha11` package `54`，MR `!13`）、`sh-mob-zh-android/comp-android` `develop@18f4cf849a8f0a27bd6afa7e9809369eca44ec17`（MR `!30`，Pipeline `18415`）。
+> 适用基线：当前开发验证基线为 `gyps 3.0.0-alpha12`（Wave 12 底座 P0/P1 修复，版本号已同步，仅本地验证、未 commit/未推送/未上传 Central）；已发布基线为 `gyps 3.0.0-alpha11`（`develop@546e4b6a461b5f400f98ff14095c89c694665b4e`，Tag `3.0.0-alpha11` `b81ec0e8`，Central `d302b4e1-042f-4f2a-bb2d-0c8e2a7ebd8c`）、`flysdk` `develop@b587a096bd2e9d966cc85435f24fa05a396f0425`（`com.walle.mobile:base:3.0.0-alpha11` package `54`，MR `!13`）、`sh-mob-zh-android/comp-android` `develop@18f4cf849a8f0a27bd6afa7e9809369eca44ec17`（MR `!30`，Pipeline `18415`）。
 >
 > 目标：让 3.x 可以持续加功能，但架构债务只能“只减不增”。新代码必须沿现代契约写，存量代码按冻结基线逐步收敛；不以一次性大重构换取短期漂亮报表。
 
@@ -30,6 +30,19 @@
 | CI | `code-rules` | 代码守卫、凭据扫描、架构红线与确定性规则 |
 
 Wave 11 的下游 CI Pipeline `18415` 为 `success`（400s，4 jobs success）；`comp-android` 两壳单测为 `105/105 + 39/39`。三仓 `3.0.0-alpha11` 合计 **327/327** 全绿。守卫测试实际类名是 **`ArchGuardrailContractTest`**，文档中简称“ArchGuardrailTest”时均指该实现，不另造类名。
+
+### 1.1.1 Wave 12（`3.0.0-alpha12`）底座 P0/P1 修复守卫
+
+Wave 12 在 Wave 11 工具链基线上修复底座 P0/P1 缺陷并新增 `Wave12CoreFixesContractTest`，本轮仅本地验证（未 commit/push/Central 上传），必须守住以下约束：
+
+- **错误监听默认不再静默**：`GlobalConfigModule.provideResponseErrorListener()` 未显式配置 `errorListener` 时默认委托 `ResponseErrorListenerImpl(config.errorMapper, config.errorDisplayStrategy)`，禁止回退 no-op `IDENTITY_ERROR_LISTENER`；显式 `responseErrorListener(...)` 始终优先，3.x 公共签名不变。
+- **OkHttp 5 内部 API 与 consumer rules**：`CharacterHandler.kt` / `FastUtils.kt` 禁止 `import okhttp3.internal.and` 或其他 OkHttp 内部 API，统一纯 Kotlin 位运算；`consumer-rules.pro` 仅保留经 OkHttp 5.4.0 审计仍有效的 `okhttp3.internal.publicsuffix.PublicSuffixDatabase` 与 `okhttp3.internal.platform.ConscryptPlatform` 规则，无 `okhttp3.internal.and` 残留。
+- **日志默认安全**：`FoundationConfig.Builder.printHttpLogLevel` 未显式指定时默认随 `isDebug` 联动（`isDebug=false → Level.NONE`，`isDebug=true → Level.ALL`），显式 `.printHttpLogLevel(...)` 始终覆盖且与调用顺序无关；`DefaultFormatPrinter` 禁止直接 `android.util.Log`，统一走 `Timber.tag(...)`；`BaseApplication.initLoggerConfig()` 必须使用 `initLogger(FoundationConfig.isDebugEnabled())`，`LoggerExt.initLogger` 默认值保持 `false`。
+- **网络/日志健壮性**：`TimeoutCallAdapterFactory.get()` 先判 `if (getRawType(returnType) != Call::class.java) return null` 再调用 `retrofit.nextCallAdapter(...)`，`adapt()` 委托 `delegate.adapt(call)`；`DefaultErrorMapper` 覆盖 `SSLHandshakeException` / `SSLException` / `EOFException` / `java.text.ParseException`，HTTP/2 空 message 按状态码兜底 `服务器返回错误(<code>)`；`RequestInterceptor.printResult` 仅在 `(logResponse || handler != null)` 时 `SafeBodyBuffer.peek(256KB)`，`parseParams` 跳过 `body.isOneShot()` 且仅 `isForm(contentType)` 时执行 `URLDecoder.decode`；`DefaultFormatPrinter.logLines` 守卫 `lineLength == 0` 防除零；`CharacterHandler.xmlFormat` 启用 `XMLConstants.FEATURE_SECURE_PROCESSING`。
+- **图片加载边界**：`FoundationConfig.imageLoaderInterceptor` 仅作为 `@ImageLoaderInterceptor` 限定符拦截器暴露；`dream-whale` 不自带全局 `@AppGlideModule`（由 `flysdk:base` 的 `FlyGlideModule` 或宿主唯一的 `@GlideModule` 消费），且不提供 `LibraryGlideModule`，避免与下游 `@AppGlideModule` / 自定义 Glide Registry 冲突，4.0 再统一装配方案。
+- **版本与文档同步**：`gradle.properties`、根/子模块发布脚本默认回退、`module-manifest.json`（`branch` 保持 `develop`）、`LegacyCompatMarker.VERSION`、`foundation-bom` 约束与手册/守卫/兼容文档同步为 `3.0.0-alpha12`；`Wave12CoreFixesContractTest` 全绿。
+
+Wave 12 本地验证基线：`foundation-contracts` **10/10**、`swallow` **110/110**、`foundation-legacy-compat` **32/32**（合计 **152/152**）；`:app:compileDebugKotlin` / `:app:assembleRelease`（R8）成功、`kapt=0`、`DaggerAppComponent*=0`；Central 干跑 bundle `713,349 bytes`（4 POM 均 `3.0.0-alpha12`、0 命中 `com.walle.mobile`）；`comp-android@18f4cf84` 仅改 BOM 为 `3.0.0-alpha12` 后 `:app` **105/105** + `:app-material` **39/39** 零割裂通过。
 
 ### 1.2 Alpha11 发布台账
 
@@ -148,6 +161,8 @@ abstract class AppGlobalConfigurationModule {
 }
 ```
 
+> Wave 12（`3.0.0-alpha12`）起 `GlobalConfigModule.provideResponseErrorListener()` 在未显式配置时默认委托 `ResponseErrorListenerImpl(errorMapper, errorDisplayStrategy)`（不再回退 no-op）；`FoundationConfig.Builder.printHttpLogLevel` 未显式设置时默认随 `isDebug` 联动（false→NONE / true→ALL）；模板与守卫要求见 `docs/AI_AGENT_3X_TO_4X_HANDBOOK.md` §3。
+
 ### 5.2 权限门面
 
 源码包名：`com.swallow.fly.ext.permission`。
@@ -199,7 +214,7 @@ comp-android:
 ### 6.2 合入条件
 
 - `kapt` 任务计数为 0。
-- `ArchGuardrailContractTest`、`HiltArchitectureContractTest`、`Wave6QualityContractTest`、`Wave7CapabilityContractTest`、`Wave8CleanSplitContractTest`、`Wave9PurifyContractTest`、`Wave9BasePurifyContractTest`、`Wave10PureKotlinAndHiltContractTest` 全绿。
+- `ArchGuardrailContractTest`、`HiltArchitectureContractTest`、`Wave6QualityContractTest`、`Wave7CapabilityContractTest`、`Wave8CleanSplitContractTest`、`Wave9PurifyContractTest`、`Wave9BasePurifyContractTest`、`Wave10PureKotlinAndHiltContractTest`、`Wave12CoreFixesContractTest` 全绿。
 - `comp-android` 双壳 routeMap 仍为 `44/36`、同名 `.kt` 仍不超过 509（其他推广仓按仓自建基线，不套用该专属数字）。
 - 基线计数全部满足上限，任何一项增长都阻断 MR。
 - `android_lint` 与 `code-rules` success；凭据扫描不出现真实秘密。
@@ -289,6 +304,7 @@ class ExampleApplication : Application() {
 - **Wave 10 Hilt 细节收敛守卫**：`AppModule` / `AppRoomModule` / `RepositoryModule` 3 处冗余 `@Provides` 禁止回流（统一走各自 `@Singleton @Inject constructor` / `@Inject constructor`）；`AppDelegate` 与示例 `app` 3 文件不得添加无效 `@Singleton`；`AppComponent` 保持无 `@Component`/`@Singleton`/`@Component.Builder`，`clean` 后或排除 `build/` 的全工作区 `DaggerAppComponent*` 生成文件数必须为 **0**；`AppDataBaseManager` / `LocalShareResource` 的 `companion object : SingletonHolderSingleArg` 保持 `@Deprecated`（保留 ABI 不删除）。
 - **Wave 10 目标 4 模块 100% 纯 Kotlin 化守卫**：`Preconditions`、`AppManager`、`SSLSocketClient` 已全部转为 Kotlin（`@JvmStatic` 保留 ABI），目标 4 模块（`foundation-contracts`、`swallow`、`foundation-legacy-compat`、`app`）`.java` 源文件数必须为 **0**；未发布的 `base` 模块仍保留 5 个历史 Java widget（不在目标 4 模块范围）。
 - **Wave 11 工具链与依赖守卫**：编译基线锁定 Kotlin 2.4.21（根 buildscript 显式 KGP 2.4.21）、KSP 2.3.16、AGP 9.5.3、Gradle 9.6.0、compileSdk 36；核心库锁定 lifecycle 2.11.1、startup 1.2.0、navigation 2.10.2、MMKV 2.5.0、activity-ktx 1.8.2、core-ktx 1.18.0、okhttp/logging-interceptor 5.4.0、glide/ksp 5.0.7。升级 activity-ktx 需先处理下游 `onNewIntent(Intent?)` 签名，或统一升 compileSdk 37；`flysdk:base` 禁止重新引入 `fastjson:1.2.48` 及其他 legacy 老库。
+- **Wave 12 底座修复守卫（`3.0.0-alpha12`）**：`responseErrorListener` 默认委托不得回退 no-op；OkHttp 内部 API 仅限经审计的 consumer rules，源码禁止 `okhttp3.internal.and`；HTTP 日志默认随 `isDebug` 联动且统一走 `Timber.tag`；`DefaultErrorMapper` / `RequestInterceptor` / `TimeoutCallAdapterFactory` / `DefaultFormatPrinter` / `CharacterHandler.xmlFormat` 健壮性守卫由 `Wave12CoreFixesContractTest` 固化；`dream-whale` 不内置全局 `@AppGlideModule`/`LibraryGlideModule`，仅由 `flysdk:base` 的 `FlyGlideModule` 或宿主唯一 `@GlideModule` 消费 `imageLoaderInterceptor`。
 - `dream-whale` 与 `foundation-legacy-compat` class 集合基线为 `283/27`，交集必须为 **0**；`dream-whale` 与 `flysdk:base` POM 不得出现 legacy 或老库污染。
 - 新项目沉浸式统一使用 `com.swallow.fly.ext.enableEdgeToEdgeCompat()`（`EdgeToEdgeExt`），不得新增 `ImmersionBar`。
 
@@ -298,4 +314,4 @@ class ExampleApplication : Application() {
 - [gyps × flysdk 合并与演进路线](./GYPS_FLYSDK_MERGE_AND_EVOLUTION.md)
 - [3.x → 4.x AI Agent 标准化开发参考手册](./AI_AGENT_3X_TO_4X_HANDBOOK.md)
 
-**规则结论：3.x 允许兼容，不允许扩散；允许加法式迁移，不允许把旧债务写进新代码；`3.0.0-alpha11` 起无论直连 `dream-whale` 还是经由 `flysdk:base` 创建的新项目均 100% 彻底干净（且 `fastjson:1.2.48` 已彻底移除），目标 4 模块实现 100% 纯 Kotlin 化（0 `.java`；未发布 `base` 模块 5 个历史 Java widget 不在该范围），工具链与核心依赖锁定上述 Wave 11 矩阵。**
+**规则结论：3.x 允许兼容，不允许扩散；允许加法式迁移，不允许把旧债务写进新代码；`3.0.0-alpha11` 起无论直连 `dream-whale` 还是经由 `flysdk:base` 创建的新项目均 100% 彻底干净（且 `fastjson:1.2.48` 已彻底移除），目标 4 模块实现 100% 纯 Kotlin 化（0 `.java`；未发布 `base` 模块 5 个历史 Java widget 不在该范围），工具链与核心依赖锁定上述 Wave 11 矩阵；`3.0.0-alpha12`（Wave 12）在保持 3.x ABI 兼容前提下修复底座 P0/P1（默认错误监听、OkHttp 5 内部 API、日志默认安全、网络/日志健壮性与图片加载边界）。**

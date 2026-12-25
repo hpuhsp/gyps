@@ -42,10 +42,24 @@ class FoundationConfig private constructor(
     val retrofitConfiguration: ClientModule.RetrofitConfiguration?,
     val okhttpConfiguration: ClientModule.OkhttpConfiguration?,
     val gsonConfiguration: AppModule.GsonConfiguration?,
+    /**
+     * 网络日志级别。未显式调用 [Builder.printHttpLogLevel] 时默认随 [isDebug] 联动：
+     * debug=false → [RequestInterceptor.Level.NONE]（release 不留 HTTP 明文日志），
+     * debug=true → [RequestInterceptor.Level.ALL]；显式设置始终优先。
+     */
     val printHttpLogLevel: RequestInterceptor.Level,
     val formatPrinter: FormatPrinter,
     val cacheFile: File?,
     val dataBase: AppDataBase?,
+    /**
+     * 图片加载（Glide）专用拦截器，通过 `@ImageLoaderInterceptor` 限定符暴露给 Glide 模块。
+     *
+     * 归属边界：dream-whale **不内置、不注册**任何全局 `@AppGlideModule`，也不自动生成
+     * `GeneratedAppGlideModuleImpl`，避免与宿主或 `flysdk:base` 的 Glide 模块冲突。
+     * 该拦截器由 `flysdk:base` 的 `FlyGlideModule` 或宿主自己的 `@GlideModule` 消费
+     * （Glide 仅允许一个 `@AppGlideModule`）；当前也不提供 `LibraryGlideModule`，以免与
+     * 下游自定义 OkHttp loader / Registry 产生重复替换风险，计划在 4.0 统一 Glide 装配方案。
+     */
     val imageLoaderInterceptor: Interceptor?,
     /** 是否 debug 构建：控制 TheRouter.isDebug 等调试开关（默认 false，release 安全）。 */
     val isDebug: Boolean,
@@ -99,7 +113,8 @@ class FoundationConfig private constructor(
         private var retrofitConfiguration: ClientModule.RetrofitConfiguration? = null
         private var okhttpConfiguration: ClientModule.OkhttpConfiguration? = null
         private var gsonConfiguration: AppModule.GsonConfiguration? = null
-        private var printHttpLogLevel: RequestInterceptor.Level = RequestInterceptor.Level.ALL
+        /** null 表示未显式指定，[build] 时按 [isDebug] 自动联动 NONE/ALL。 */
+        private var printHttpLogLevel: RequestInterceptor.Level? = null
         private var formatPrinter: FormatPrinter = DefaultFormatPrinter()
         private var cacheFile: File? = null
         private var dataBase: AppDataBase? = null
@@ -173,6 +188,10 @@ class FoundationConfig private constructor(
             return this
         }
 
+        /**
+         * 显式指定 HTTP 日志级别（覆盖 `isDebug` 自动联动）。
+         * 传 null 会抛出明确异常；关闭日志请显式传 [RequestInterceptor.Level.NONE]。
+         */
         fun printHttpLogLevel(printHttpLogLevel: RequestInterceptor.Level?): Builder {
             this.printHttpLogLevel = Preconditions.checkNotNull(
                 printHttpLogLevel,
@@ -189,6 +208,12 @@ class FoundationConfig private constructor(
             return this
         }
 
+        /**
+         * 注入图片加载（Glide）专用拦截器（由 `@ImageLoaderInterceptor` 限定符暴露）。
+         *
+         * 注意：dream-whale 不自带全局 `@AppGlideModule`，宿主与 `flysdk:base` 只能存在一个
+         * `@AppGlideModule`；本库不提供 `LibraryGlideModule`，4.0 再统一装配，避免与下游冲突。
+         */
         fun imageLoaderInterceptor(interceptor: Interceptor): Builder {
             this.imageLoaderInterceptor = interceptor
             return this
@@ -264,7 +289,8 @@ class FoundationConfig private constructor(
                 retrofitConfiguration = retrofitConfiguration,
                 okhttpConfiguration = okhttpConfiguration,
                 gsonConfiguration = gsonConfiguration,
-                printHttpLogLevel = printHttpLogLevel,
+                printHttpLogLevel = printHttpLogLevel
+                    ?: if (isDebug) RequestInterceptor.Level.ALL else RequestInterceptor.Level.NONE,
                 formatPrinter = formatPrinter,
                 cacheFile = cacheFile,
                 dataBase = dataBase,

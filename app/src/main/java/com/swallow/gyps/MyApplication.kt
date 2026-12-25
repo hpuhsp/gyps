@@ -31,7 +31,7 @@ class MyApplication : BaseApplication() {
     }
 
     override fun initLoggerConfig() {
-//        initLogger(BuildConfig.DEBUG)
+        initLogger(BuildConfig.DEBUG)
     }
 
     /**

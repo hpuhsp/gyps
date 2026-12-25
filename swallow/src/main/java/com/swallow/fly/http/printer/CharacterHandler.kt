@@ -2,7 +2,6 @@ package com.swallow.fly.http.printer
 
 import android.text.InputFilter
 import android.text.Spanned
-import okhttp3.internal.and
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -15,6 +14,7 @@ import javax.xml.transform.TransformerException
 import javax.xml.transform.TransformerFactory
 import javax.xml.transform.stream.StreamResult
 import javax.xml.transform.stream.StreamSource
+import javax.xml.XMLConstants
 
 /**
  * @Description:
@@ -51,12 +51,10 @@ class CharacterHandler {
             val chars = "0123456789ABCDEF".toCharArray()
             val sb = StringBuilder("")
             val bs = str.toByteArray()
-            var bit: Int
             for (i in bs.indices) {
-                bit = bs[i] and 0x0f0 shr 4
-                sb.append(chars[bit])
-                bit = bs[i] and 0x0f
-                sb.append(chars[bit])
+                val value = bs[i].toInt() and 0xFF
+                sb.append(chars[(value ushr 4) and 0x0F])
+                sb.append(chars[value and 0x0F])
             }
             return sb.toString().trim { it <= ' ' }
         }
@@ -108,8 +106,9 @@ class CharacterHandler {
                     StreamSource(StringReader(xml))
                 val xmlOutput =
                     StreamResult(StringWriter())
-                val transformer =
-                    TransformerFactory.newInstance().newTransformer()
+                val factory = TransformerFactory.newInstance()
+                factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+                val transformer = factory.newTransformer()
                 transformer.setOutputProperty(OutputKeys.INDENT, "yes")
                 transformer.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "2")
                 transformer.transform(xmlInput, xmlOutput)

@@ -90,6 +90,8 @@
 -dontwarn javax.annotation.**
 
 # A resource is loaded with a relative path so the package of this class must be preserved.
+# Wave 12 审计：OkHttp 5.4.0 仍包含 PublicSuffixDatabase 与 ConscryptPlatform，以下两条为官方 R8 规则，非误导残留；
+# 已移除的旧内部扩展（如位运算扩展）不得再于源码或规则中引用。
 -keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
 
 # Animal Sniffer compileOnly dependency to ensure APIs are compatible with older versions of Java.

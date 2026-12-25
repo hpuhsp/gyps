@@ -19,7 +19,6 @@ import android.widget.Toast
 import androidx.annotation.NonNull
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.RecyclerView
-import okhttp3.internal.and
 import java.security.MessageDigest
 
 /**
@@ -341,10 +340,11 @@ object FastUtils {
         }
         val hex = StringBuilder(hash.size * 2)
         for (b in hash) {
-            if (b and 0xFF < 0x10) {
+            val value = b.toInt() and 0xFF
+            if (value < 0x10) {
                 hex.append("0")
             }
-            hex.append(Integer.toHexString(b and 0xFF))
+            hex.append(Integer.toHexString(value))
         }
         return hex.toString()
     }

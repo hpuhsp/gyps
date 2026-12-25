@@ -1,6 +1,6 @@
 # foundation-legacy-compat（`com.swallow.fly.legacy.compat`）
 
-发布物：`io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha10`（坐标取自 `gradle.properties` 的 `GROUP` / `VERSION_NAME`）。
+发布物：`io.github.hpuhsp:foundation-legacy-compat:3.0.0-alpha12`（坐标取自 `gradle.properties` 的 `GROUP` / `VERSION_NAME`）。
 
 ## 职责
 - **显式兼容桥坐标**：仅保留 5 项老库 + `immersionbar` + 14 个老基类，保证老项目显式同时依赖 `dream-whale` 与 `foundation-legacy-compat` 时零源码改动

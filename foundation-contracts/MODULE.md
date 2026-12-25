@@ -1,6 +1,6 @@
 # foundation-contracts（`io.github.hpuhsp:foundation-contracts`）
 
-发布物：`io.github.hpuhsp:foundation-contracts:3.0.0-alpha10`（坐标取自 `gradle.properties` 的 `GROUP` / `VERSION_NAME`）。
+发布物：`io.github.hpuhsp:foundation-contracts:3.0.0-alpha12`（坐标取自 `gradle.properties` 的 `GROUP` / `VERSION_NAME`）。
 
 ## 职责
 - 纯 Kotlin/JVM 契约层（`java-library`，JDK 17 字节码），零 Android / AndroidX / Gson / Hilt / OkHttp 依赖

@@ -5,9 +5,13 @@ import com.google.gson.JsonIOException
 import com.google.gson.JsonParseException
 import org.json.JSONException
 import retrofit2.HttpException
+import java.io.EOFException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.text.ParseException as JavaTextParseException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
 
 /**
  * 默认错误映射（Strategy 的默认实现）：纯函数、无 Context、无 UI 副作用。
@@ -28,10 +32,20 @@ class DefaultErrorMapper : ErrorMapper {
             is SocketTimeoutException -> HttpError(
                 HttpError.CODE_TIMEOUT, "请求网络超时", cause
             )
+            is SSLHandshakeException -> HttpError(
+                HttpError.CODE_CONNECT_FAILED, "安全连接失败，请检查证书或网络~", cause
+            )
+            is SSLException -> HttpError(
+                HttpError.CODE_CONNECT_FAILED, "安全连接失败，请检查网络~", cause
+            )
+            is EOFException -> HttpError(
+                HttpError.CODE_CONNECT_FAILED, "连接已断开，请稍后重试", cause
+            )
             is HttpException -> HttpError(
                 cause.code(), convertStatusCode(cause), cause
             )
-            is JsonParseException, is ParseException, is JSONException, is JsonIOException -> HttpError(
+            is JsonParseException, is ParseException, is JavaTextParseException,
+            is JSONException, is JsonIOException -> HttpError(
                 HttpError.CODE_PARSE_ERROR, "数据解析错误", cause
             )
             is ConnectException -> HttpError(
@@ -50,7 +64,9 @@ class DefaultErrorMapper : ErrorMapper {
             403 -> "请求被服务器拒绝"
             401 -> "未授权"
             307 -> "请求被重定向到其他页面"
-            else -> httpException.message() ?: "服务器返回错误(${httpException.code()})"
+            else -> httpException.message()
+                .takeIf { it.isNotBlank() }
+                ?: "服务器返回错误(${httpException.code()})"
         }
     }
 }

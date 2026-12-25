@@ -1,6 +1,6 @@
 # 3.x → 4.x AI Agent 标准化开发参考手册
 
-> 面向 AI Coding Agent 与 Android 工程师。本文只推荐已在三仓基线中验证过的写法；遇到未覆盖 API，先查 `MODULE.md`、`module-manifest.json`、`API_COMPATIBILITY.md` 与契约测试，不凭经验猜接口。当前有效基线为 Wave 11 `3.0.0-alpha11`（工具链与核心依赖最新稳定版对齐：Kotlin 2.4.21 / KSP 2.3.16 / AndroidX / OkHttp 5.4.0 / Glide 5.0.7 / MMKV 2.5.0；延续 Wave 10 Hilt 细节收敛 + 目标 4 模块 100% 纯 Kotlin 化终态）。
+> 面向 AI Coding Agent 与 Android 工程师。本文只推荐已在三仓基线中验证过的写法；遇到未覆盖 API，先查 `MODULE.md`、`module-manifest.json`、`API_COMPATIBILITY.md` 与契约测试，不凭经验猜接口。当前开发验证基线为 Wave 12 `3.0.0-alpha12`（本地验证、待发布：底座 P0/P1 修复 + 文档/契约同步）；已发布基线为 Wave 11 `3.0.0-alpha11`（工具链与核心依赖最新稳定版对齐：Kotlin 2.4.21 / KSP 2.3.16 / AndroidX / OkHttp 5.4.0 / Glide 5.0.7 / MMKV 2.5.0；延续 Wave 10 Hilt 细节收敛 + 目标 4 模块 100% 纯 Kotlin 化终态）。
 
 ## 1. 当前三仓基线
 
@@ -11,7 +11,9 @@
 | `comp-android` | `develop@18f4cf849a8f0a27bd6afa7e9809369eca44ec17`，MR `!30`，Pipeline `18415` | 升 `3.0.0-alpha11` 并对齐 Kotlin 2.4.21 / KSP 2.3.16 / Glide 5.0.7 + 根 buildscript KGP 2.4.21；双壳显式保留 `foundation-legacy-compat`；routeMap `44/36`、M-1 门禁；`--refresh-dependencies` 全绿 | `105 + 39 = 144` |
 | **合计** | — | 三仓 `3.0.0-alpha11`、`kapt=0`、CI/契约门禁全绿 | **327** |
 
-门禁测试的标准名称为：`HiltArchitectureContractTest`、`Wave6QualityContractTest`、`Wave7CapabilityContractTest`、`Wave8CleanSplitContractTest`、`Wave9PurifyContractTest`、`Wave9BasePurifyContractTest`、`Wave10PureKotlinAndHiltContractTest`、`ArchGuardrailContractTest`。其中 `ArchGuardrailContractTest` 在 `:app` 与 `:app-material` 各有一份；下游 Pipeline `18415` 的 `android_lint` 与 `code-rules` 必须成功。
+> **Wave 12 本地开发基线**：`gyps` 版本号已同步至 `3.0.0-alpha12`（`module-manifest.json` 的 `branch` 保持 `develop`），底座 P0/P1 修复与 `Wave12CoreFixesContractTest`（12 项）已落盘；本地全量验证 gyps **10 + 110 + 32 = 152** 单测全绿、R8/Central 干跑/下游 comp 双壳（105 + 39）通过；本轮仅本地验证，未 commit、未 push、未上传 Maven Central。上表 `3.0.0-alpha11` 的已发布事实保留作历史基线。
+
+门禁测试的标准名称为：`HiltArchitectureContractTest`、`Wave6QualityContractTest`、`Wave7CapabilityContractTest`、`Wave8CleanSplitContractTest`、`Wave9PurifyContractTest`、`Wave9BasePurifyContractTest`、`Wave10PureKotlinAndHiltContractTest`、`Wave12CoreFixesContractTest`、`ArchGuardrailContractTest`。其中 `ArchGuardrailContractTest` 在 `:app` 与 `:app-material` 各有一份；下游 Pipeline `18415` 的 `android_lint` 与 `code-rules` 必须成功。
 
 `smartfactory` 与 `LivestockFarmingHub` 是下一批多仓推广对象。新项目只复制本手册的声明式启动、UDF、构造注入和契约测试模板，并只引 `foundation-bom` + `dream-whale`（或经由 `com.walle.mobile:base:3.0.0-alpha11`）；不得引入 `foundation-legacy-compat`、旧 `ConfigModule`、反射 Manifest 配置或双壳存量债务。首轮验收按仓自建基线：`ConfigModule` 保持 `0/0`，routeMap、重复文件与存量守卫数字首次接入时由各仓自行冻结，不套用 `comp-android` 专属的 `44/36`、`509`、`EventBus 46/49` 等数字；同时保留 M-1 和 `kapt=0` 守卫。
 
@@ -79,9 +81,11 @@ import com.example.app.BuildConfig
 import com.swallow.fly.base.app.config.FoundationConfig
 import com.swallow.fly.base.app.config.FoundationConfigContributor
 import com.swallow.fly.http.BaseUrl
+import com.swallow.fly.http.ResponseErrorListenerImpl
 import com.swallow.fly.http.crypto.NoOpCryptoProvider
 import com.swallow.fly.http.error.DefaultErrorMapper
 import com.swallow.fly.http.error.ToastErrorDisplayStrategy
+import com.swallow.fly.http.interceptor.RequestInterceptor
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
@@ -96,12 +100,27 @@ class GlobalConfiguration @Inject constructor() : FoundationConfigContributor {
             .isDebug(BuildConfig.DEBUG)
             .errorMapper(DefaultErrorMapper())
             .errorDisplayStrategy(ToastErrorDisplayStrategy(context))
+            // 3.0.0-alpha12：显式写出全局错误监听；未显式配置时默认也会委托
+            // ResponseErrorListenerImpl(errorMapper, errorDisplayStrategy)，不再静默吞错。
+            .responseErrorListener(ResponseErrorListenerImpl(context))
+            // 3.0.0-alpha12：未显式指定时 printHttpLogLevel 默认随 isDebug 联动；
+            // 本行是显式覆盖示例（debug=ALL / release=NONE）。
+            .printHttpLogLevel(
+                if (BuildConfig.DEBUG) RequestInterceptor.Level.ALL
+                else RequestInterceptor.Level.NONE
+            )
             .cryptoProvider(NoOpCryptoProvider)
     }
 }
 ```
 
 模板使用 `https://example.invalid/` 与 `NoOpCryptoProvider`，可在无敏感配置条件下编译；生产项目必须替换为受保护的业务 BaseUrl/CryptoProvider，不能把真实地址或密钥写入源码。
+
+Wave 12 模板要点（`3.0.0-alpha12`）：
+
+- **`.responseErrorListener(ResponseErrorListenerImpl(context))`**：`GlobalConfigModule.provideResponseErrorListener()` 自 `3.0.0-alpha12` 起在未显式配置时默认委托 `ResponseErrorListenerImpl(config.errorMapper, config.errorDisplayStrategy)`，不再回退到无日志、无展示的 no-op `IDENTITY_ERROR_LISTENER`。模板显式写出以明确错误提示意图并兼容旧版本；宿主显式传入的 listener 始终优先。需要 Toast 时配置 `ToastErrorDisplayStrategy(context)`，release 或纯日志场景可用 `NoOpErrorDisplayStrategy`。
+- **`.printHttpLogLevel(...)`**：未显式调用时默认随 `.isDebug(...)` 联动——`isDebug=false` → `RequestInterceptor.Level.NONE`（release 不打印、不窥视 HTTP 响应体），`isDebug=true` → `RequestInterceptor.Level.ALL`；显式调用 `.printHttpLogLevel(NONE|REQUEST|RESPONSE|ALL)` 始终覆盖联动值（与调用顺序无关）。
+- **`imageLoaderInterceptor(...)` 归属边界**：该配置只注入供 Glide 使用的 `@ImageLoaderInterceptor` 拦截器；`dream-whale` 不自带、不注册全局 `@AppGlideModule`（也不生成 `GeneratedAppGlideModuleImpl`），由 `flysdk:base` 的 `FlyGlideModule` 或宿主自己的唯一 `@GlideModule` 消费，避免与下游 `@AppGlideModule` 冲突；当前也不提供 `LibraryGlideModule`，以免重复替换 OkHttp loader/Registry，计划在 4.0 统一 Glide 装配方案。
 
 ### 3.2 Hilt 多绑定与安装
 
@@ -418,6 +437,9 @@ TheRouterCompat.build(uri).navigation(this)
 
 - [ ] 目标模块、包名、`MODULE.md`、`module-manifest.json` 和现有契约测试已读取。
 - [ ] 新配置没有 `ConfigModule`/Manifest 反射，使用 `FoundationConfigContributor` + `@Binds @IntoSet`。
+- [ ] 3.0.0-alpha12：配置未显式提供 `errorListener` 时默认委托 `ResponseErrorListenerImpl(errorMapper, errorDisplayStrategy)`，不再依赖 no-op；需要错误 Toast 时由宿主配置 `ToastErrorDisplayStrategy`。
+- [ ] 3.0.0-alpha12：`printHttpLogLevel` 未显式设置时跟随 `isDebug`（release=NONE、debug=ALL），禁止把 release 默认改回 ALL；HTTP 日志统一走 `Timber.tag`，不得直接使用 `android.util.Log`。
+- [ ] 3.0.0-alpha12：`dream-whale` 不自带全局 `@AppGlideModule` / `LibraryGlideModule`；图片拦截器仅由 `flysdk:base` 的 `FlyGlideModule` 或宿主唯一 `@GlideModule` 消费，不得重复注册。
 - [ ] 新页面使用 `ModernActivity`/`ModernFragment`，Fragment 收集绑定 `viewLifecycleOwner`。
 - [ ] UI 状态是不可变 `StateFlow`，一次性事件是 `Channel`；未用页面级 EventBus。
 - [ ] Repository 使用 `@Inject constructor(rm: IRepositoryManager)`，异常走 `safeApiFlow`，没有 `HttpResult.Error`。

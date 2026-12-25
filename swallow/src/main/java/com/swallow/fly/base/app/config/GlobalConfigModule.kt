@@ -6,6 +6,7 @@ import com.swallow.fly.base.app.AppModule
 import com.swallow.fly.db.AppDataBase
 import com.swallow.fly.http.BaseUrl
 import com.swallow.fly.http.ResponseErrorListener
+import com.swallow.fly.http.ResponseErrorListenerImpl
 import com.swallow.fly.http.crypto.CryptoProvider
 import com.swallow.fly.http.di.ClientModule
 import com.swallow.fly.http.di.ImageLoaderInterceptor
@@ -42,11 +43,6 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object GlobalConfigModule {
-
-    /** 默认错误监听器：只保留原始异常（不做任何 UI 副作用）。 */
-    private val IDENTITY_ERROR_LISTENER: ResponseErrorListener = object : ResponseErrorListener {
-        override fun handleResponseError(t: Throwable?): Throwable? = t
-    }
 
     fun builder(): Builder = Builder()
 
@@ -154,8 +150,16 @@ object GlobalConfigModule {
 
     @Singleton
     @Provides
-    fun provideResponseErrorListener(): ResponseErrorListener =
-        FoundationConfig.current().errorListener ?: IDENTITY_ERROR_LISTENER
+    fun provideResponseErrorListener(): ResponseErrorListener {
+        val config = FoundationConfig.current()
+        // P0 修复：不再回退到 no-op 空实现；默认委托统一的
+        // ErrorMapper + ErrorDisplayStrategy（并由 ResponseErrorListenerImpl 记录 Timber.w）。
+        // 仅当宿主显式提供 errorListener 时才覆盖。
+        return config.errorListener ?: ResponseErrorListenerImpl(
+            config.errorMapper,
+            config.errorDisplayStrategy
+        )
+    }
 
     @Singleton
     @Provides

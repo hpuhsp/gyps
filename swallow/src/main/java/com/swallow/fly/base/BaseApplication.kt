@@ -3,6 +3,7 @@ package com.swallow.fly.base
 import android.app.Application
 import android.content.Context
 import com.swallow.fly.base.app.AppDelegate
+import com.swallow.fly.base.app.config.FoundationConfig
 import com.swallow.fly.ext.initLogger
 import com.swallow.fly.utils.AppManager
 import com.tencent.mmkv.MMKV
@@ -58,10 +59,10 @@ abstract class BaseApplication : Application() {
 
     /**
      * can override
-     *初始化日志输出工具类（可根据具体需要进行重写）,默认为true
+     * 初始化日志输出工具类（可根据具体需要进行重写），默认跟随 [FoundationConfig.isDebugEnabled]
      */
     open fun initLoggerConfig() {
-        initLogger(true)
+        initLogger(FoundationConfig.isDebugEnabled())
     }
 
     /**

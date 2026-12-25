@@ -1,7 +1,6 @@
 package com.swallow.fly.http.printer
 
 import android.text.TextUtils
-import android.util.Log
 import androidx.annotation.NonNull
 import com.swallow.fly.http.interceptor.RequestInterceptor
 import okhttp3.MediaType
@@ -66,12 +65,16 @@ class DefaultFormatPrinter : FormatPrinter {
         ) {
             for (line in lines) {
                 val lineLength = line.length
+                if (lineLength == 0) {
+                    Timber.tag(resolveTag(tag)).d(DEFAULT_LINE)
+                    continue
+                }
                 val MAX_LONG_SIZE = if (withLineSize) 110 else lineLength
                 for (i in 0..lineLength / MAX_LONG_SIZE) {
                     val start = i * MAX_LONG_SIZE
                     var end = (i + 1) * MAX_LONG_SIZE
                     end = if (end > line.length) line.length else end
-                    Log.d(resolveTag(tag), DEFAULT_LINE + line.substring(start, end))
+                    Timber.tag(resolveTag(tag)).d(DEFAULT_LINE + line.substring(start, end))
                 }
             }
         }
@@ -108,7 +111,7 @@ class DefaultFormatPrinter : FormatPrinter {
          *
          * @param tag
          */
-        private fun resolveTag(tag: String): String? {
+        private fun resolveTag(tag: String): String {
             return computeKey() + tag
         }
 
@@ -198,7 +201,7 @@ class DefaultFormatPrinter : FormatPrinter {
         logLines(tag, arrayOf(URL_TAG + request.url), false)
         logLines(tag, getRequest(request), true)
         logLines(tag, requestBody.split(LINE_SEPARATOR.toRegex()).toTypedArray(), true)
-        Log.d(tag, END_LINE)
+        Timber.tag(tag).d(END_LINE)
     }
 
     /**
@@ -208,11 +211,11 @@ class DefaultFormatPrinter : FormatPrinter {
      */
     override fun printFileRequest(@NonNull request: Request) {
         val tag = getTag(true)
-        Log.d(tag, REQUEST_UP_LINE)
+        Timber.tag(tag).d(REQUEST_UP_LINE)
         logLines(tag, arrayOf(URL_TAG + request.url), false)
         logLines(tag, getRequest(request), true)
         logLines(tag, OMITTED_REQUEST, true)
-        Log.d(tag, END_LINE)
+        Timber.tag(tag).d(END_LINE)
     }
 
     /**
@@ -238,12 +241,12 @@ class DefaultFormatPrinter : FormatPrinter {
         val responseBody = LINE_SEPARATOR + BODY_TAG + LINE_SEPARATOR + bodyString
         val tag = getTag(false)
         val urlLine = arrayOf(URL_TAG + responseUrl, N)
-        Log.d(tag, RESPONSE_UP_LINE)
+        Timber.tag(tag).d(RESPONSE_UP_LINE)
 
         logLines(tag, urlLine, true)
         logLines(tag, getResponse(headers, chainMs, code, isSuccessful, segments, message), true)
         logLines(tag, responseBody.split(LINE_SEPARATOR.toRegex()).toTypedArray(), true)
-        Log.d(tag, END_LINE)
+        Timber.tag(tag).d(END_LINE)
     }
 
     /**
@@ -260,11 +263,11 @@ class DefaultFormatPrinter : FormatPrinter {
     ) {
         val tag = getTag(false)
         val urlLine = arrayOf(URL_TAG + responseUrl, N)
-        Log.d(tag, RESPONSE_UP_LINE)
+        Timber.tag(tag).d(RESPONSE_UP_LINE)
 
         logLines(tag, urlLine, true)
         logLines(tag, getResponse(headers, chainMs, code, isSuccessful, segments, message), true)
         logLines(tag, OMITTED_RESPONSE, true)
-        Log.d(tag, END_LINE)
+        Timber.tag(tag).d(END_LINE)
     }
 }

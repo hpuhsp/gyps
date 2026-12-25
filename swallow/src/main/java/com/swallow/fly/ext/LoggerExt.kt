@@ -3,7 +3,7 @@ package com.swallow.fly.ext
 import android.app.Application
 import timber.log.Timber
 
-fun Application.initLogger(isDebug: Boolean = true) {
+fun Application.initLogger(isDebug: Boolean = false) {
     if (isDebug)
         Timber.plant(Timber.DebugTree())
     else

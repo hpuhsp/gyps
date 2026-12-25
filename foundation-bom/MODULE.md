@@ -1,6 +1,6 @@
 # foundation-bom（`io.github.hpuhsp:foundation-bom`）
 
-发布物：`io.github.hpuhsp:foundation-bom:3.0.0-alpha10`（`java-platform`，坐标取自 `gradle.properties` 的 `GROUP` / `VERSION_NAME`）。
+发布物：`io.github.hpuhsp:foundation-bom:3.0.0-alpha12`（`java-platform`，坐标取自 `gradle.properties` 的 `GROUP` / `VERSION_NAME`）。
 
 ## 职责
 - 公网版本约束唯一入口：只装 `constraints`，不含任何代码、资源或包名，不影响 `com.swallow.fly` 的 namespace 与 R 归属

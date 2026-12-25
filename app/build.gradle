@@ -52,6 +52,8 @@ android {
 
     buildFeatures {
         viewBinding true
+        // 示例 app 的 BuildConfig.DEBUG 用于同步 isDebug / 日志默认值演示
+        buildConfig true
     }
     lint {
         abortOnError false

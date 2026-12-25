@@ -111,7 +111,9 @@ class RequestInterceptor @Inject constructor(
 
         //打印响应结果
         var bodyString: String? = null
-        if (responseBody != null && isParseable(responseBody.contentType())) {
+        if ((logResponse || handler != null) &&
+            responseBody != null && isParseable(responseBody.contentType())
+        ) {
             bodyString = printResult(request, originalResponse, logResponse)
         }
         if (logResponse) {
@@ -148,6 +150,7 @@ class RequestInterceptor @Inject constructor(
      * - 不再手工 gzip/zlib 解压：OkHttp 的 `BridgeInterceptor` 已透明解压，`Content-Encoding` 层
      *   在应用拦截器看到时通常是已解码明文（旧实现的二次解压属冗余且易触发边界错误）；
      * - 只 peek 不消费原始 body，调用方（含 `GlobalHttpHandler`）仍可完整读取响应。
+     * - 仅在 `logResponse || handler != null` 时才会调用并 peek（最多 [MAX_LOG_BODY_BYTES] 256KB）。
      *
      * @return 截断后的响应文本；不可解析或读取失败返回空串/错误串（与旧行为一致，不抛）。
      */
@@ -177,7 +180,9 @@ class RequestInterceptor @Inject constructor(
     @Throws(UnsupportedEncodingException::class)
     fun parseParams(request: Request): String {
         return try {
-            val body = request.newBuilder().build().body ?: return ""
+            val body = request.body ?: return ""
+            // one-shot 请求体只能写一次，日志嗅探会消费它，必须跳过解析
+            if (body.isOneShot()) return ""
             var charset = Charset.forName("UTF-8")
             val contentType = body.contentType()
             if (contentType != null) {
@@ -208,7 +213,7 @@ class RequestInterceptor @Inject constructor(
             body.writeTo(sink)
             sink.flush()
             var json: String = boundedBuffer.readString(charset)
-            if (UrlEncoderUtils.hasUrlEncoded(json)) {
+            if (isForm(contentType) && UrlEncoderUtils.hasUrlEncoded(json)) {
                 json = URLDecoder.decode(json, convertCharset(charset))
             }
             CharacterHandler.jsonFormat(json) ?: ""

@@ -8,6 +8,7 @@ import com.swallow.fly.base.app.config.GlobalConfigModule
 import com.swallow.fly.db.AppDataBase
 import com.swallow.fly.ext.logi
 import com.swallow.fly.http.BaseUrl
+import com.swallow.gyps.BuildConfig
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
@@ -31,6 +32,7 @@ class GlobalConfiguration : ConfigModule {
                     return "http://ny.shuanghui.net:4081/".toHttpUrlOrNull()
                 }
             })
+            builder.isDebug(BuildConfig.DEBUG)
             builder.globalHttpHandler(HttpHandlerImpl())
                 .imageLoaderInterceptor(
                     object : Interceptor {
