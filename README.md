@@ -5,13 +5,15 @@
 
 [![Jitpack](https://jitpack.io/v/hpuhsp/gyps.svg)](https://jitpack.io/#hpuhsp/gyps)
 
-## 3.x 文档索引（3.0.0-alpha11）
+## 3.x 文档索引（3.0.0-alpha12）
 
-- [移动端基础框架总纲](docs/MOBILE_FOUNDATION_README.md)：三层架构、四件套职责、接入原则与 Wave 11 终态基线
+> 当前三仓已发布终态（`3.0.0-alpha12`）：`gyps` 四坐标 Maven Central `PUBLISHED`（deployment `884703cc-7039-4b03-bdb3-31965270b162`，repo1 四坐标 13 个核心产物 HTTP 200，发版 commit `df16495e8e58807173a3bd5e054c02e74d50e2d2`，附注 Tag `3.0.0-alpha12` 对象 `f2cc348205d44198627b24b79eae5faac14a1496`）；`flysdk` `com.walle.mobile:base:3.0.0-alpha12` package `55`（`develop@1c5d37047968e04549c7d20a91c02ad445923e08`，squash `8beb8033`，MR `!14`，Tag `canary/3.0.0-alpha12` 对象 `b7b1d11a1edc4b3b77cad54fa2a2fce2fc9e43c5`）；`comp-android` `develop@d8c1661727b4eae994fe40343052b1d83f7af1c6`（squash `f8501203`，MR `!31`，Pipeline `18955` success）；三仓单测合计 **339/339** 全绿。
+
+- [移动端基础框架总纲](docs/MOBILE_FOUNDATION_README.md)：三层架构、四件套职责、接入原则与 Wave 12 `3.0.0-alpha12` 终态基线
 - [gyps 与 flysdk 合并必要性评估与演进路线](docs/GYPS_FLYSDK_MERGE_AND_EVOLUTION.md)：分治/合并对比、3.x 终态协调事实与 4.0 演进
 - [移动端 3.x 架构守卫规则](docs/GUARDRAIL_RULES_3X.md)：存量冻结基线、红线、CI/本地门禁与推广模板
 - [3.x → 4.x AI Agent 标准化开发参考手册](docs/AI_AGENT_3X_TO_4X_HANDBOOK.md)：声明式启动、UDF、Repository、权限、事件、存储与路由模板
-- [API 兼容性对照](API_COMPATIBILITY.md)：旧坐标迁移、3.0.0-alpha11 增量说明与历史对照
+- [API 兼容性对照](API_COMPATIBILITY.md)：旧坐标迁移、3.0.0-alpha12 增量说明与历史对照
 - 模块说明：[swallow](swallow/MODULE.md) · [foundation-contracts](foundation-contracts/MODULE.md) · [foundation-legacy-compat](foundation-legacy-compat/MODULE.md) · [foundation-bom](foundation-bom/MODULE.md)
 - 发布工具：[`scripts/publish-central-bundle.ps1`](scripts/publish-central-bundle.ps1)（本地 staging 打包/校验；Central Portal 上传仅经审批后执行）
 

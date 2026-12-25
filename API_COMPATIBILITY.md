@@ -1,8 +1,12 @@
 # API 兼容性对照：`com.github.hpuhsp:gyps:1.4.5` → `io.github.hpuhsp:dream-whale:2.0.0-rc.1`
 
-> ## 3.0.0-alpha12（Wave 12）增量说明（本地验证，待发布）
+> ## 3.0.0-alpha12（Wave 12）终态增量说明（已发布，相对 3.0.0-alpha11）
 >
-> 当前开发验证基线为 `3.0.0-alpha12`；版本号已同步至 `3.0.0-alpha12`（`module-manifest.json` 的 `branch` 保持 `develop`）。本轮仅本地验证，未 commit、未推送、未上传 Maven Central；以下为相对 `3.0.0-alpha11` 的兼容性增量，alpha11 已发布事实保留在下方作历史对照。
+> 当前有效终态为 `3.0.0-alpha12`；三仓已发布事实如下（`module-manifest.json` 的 `branch` 保持 `develop`）：
+> - `gyps`：`3.0.0-alpha12`，发版 commit `df16495e8e58807173a3bd5e054c02e74d50e2d2`，附注 Tag `3.0.0-alpha12`（对象 `f2cc348205d44198627b24b79eae5faac14a1496`）；四坐标 `io.github.hpuhsp:{dream-whale, foundation-contracts, foundation-legacy-compat, foundation-bom}` 已于 Maven Central `PUBLISHED`（deployment `884703cc-7039-4b03-bdb3-31965270b162`，`repo1.maven.org` 四坐标 13 个核心产物全部 HTTP 200）；单测 `10 + 110 + 32 = 152` 全绿。
+> - `flysdk`：`develop` = `1c5d37047968e04549c7d20a91c02ad445923e08`（squash `8beb8033`），MR `!14`，GitLab Package Registry project 30 package `55`（`com.walle.mobile:base:3.0.0-alpha12`，12 文件，匿名 pom/aar HTTP 200，POM 0 命中 `foundation-legacy-compat` 与 `fastjson`），附注 Tag `canary/3.0.0-alpha12`（对象 `b7b1d11a1edc4b3b77cad54fa2a2fce2fc9e43c5`）；`:base` 单测 `43/43`。
+> - `comp-android`：`develop` = `d8c1661727b4eae994fe40343052b1d83f7af1c6`（squash `f8501203`），MR `!31`，CI Pipeline `18955` `success`（216s，4 jobs），`:app` `105/105` + `:app-material` `39/39` = `144/144`。
+> - 三仓合计单测 **339/339** 全绿；以下为相对 `3.0.0-alpha11` 的兼容性增量，alpha11 发布事实保留在下方作历史对照。
 >
 > ### A. 底座 P0/P1 修复
 > - **P0 网络错误默认可见**：`GlobalConfigModule.provideResponseErrorListener()` 未显式配置 `errorListener` 时不再回退 no-op `IDENTITY_ERROR_LISTENER`，改为默认委托 `ResponseErrorListenerImpl(config.errorMapper, config.errorDisplayStrategy)`（保留 `responseErrorListener(...)` 显式覆盖；3.x 公共签名不变，属行为修正）。
@@ -11,19 +15,20 @@
 > - **P1 网络与日志健壮性**：`TimeoutCallAdapterFactory.get()` 先判断 `if (getRawType(returnType) != Call::class.java) return null` 再委托 `retrofit.nextCallAdapter(...)`，`adapt()` 委托 `delegate.adapt(call)`；`DefaultErrorMapper` 新增 `SSLHandshakeException` / `SSLException` / `EOFException` / `java.text.ParseException` 映射，HTTP/2 空 message 按状态码兜底 `服务器返回错误(<code>)`；`RequestInterceptor.printResult` 仅在 `(logResponse || handler != null)` 时 `SafeBodyBuffer.peek(256KB)`，`parseParams` 跳过 `body.isOneShot()` 且仅 `isForm(contentType)` 时执行 `URLDecoder.decode`；`DefaultFormatPrinter.logLines` 守卫 `lineLength == 0` 防除零；`CharacterHandler.xmlFormat` 启用 `XMLConstants.FEATURE_SECURE_PROCESSING`。
 > - **P1 图片加载边界**：`FoundationConfig.imageLoaderInterceptor` 仅通过 `@ImageLoaderInterceptor` 限定符暴露拦截器；`dream-whale` 不自带全局 `@AppGlideModule`（由 `flysdk:base` 的 `FlyGlideModule` 或宿主唯一的 `@GlideModule` 消费），亦不提供 `LibraryGlideModule`，避免与下游 `@AppGlideModule` / 自定义 Glide Registry 冲突，4.0 再统一装配方案；KDoc 与手册/守卫文档已显式说明。
 >
-> ### B. 公共 API / ABI 与文档
-> - 3.x 公共包名、类/方法签名保持兼容；除上述默认行为修正外无删除或重命名；新增 `Wave12CoreFixesContractTest` 覆盖 P0/P1 修复与防回归断言。
-> - 文档同步：`docs/AI_AGENT_3X_TO_4X_HANDBOOK.md`（§3 黄金模板显式写出 `.responseErrorListener(ResponseErrorListenerImpl(context))` 并说明默认自动委托、`printHttpLogLevel` 与 `imageLoaderInterceptor` 边界）、`docs/GUARDRAIL_RULES_3X.md`、本文件；`module-manifest.json` 版本 `3.0.0-alpha12` 且 `branch` 保持 `develop`。
+> ### B. 公共 API / ABI、文档与跨代升级避坑
+> - 3.x 公共包名、类/方法签名保持兼容；除上述默认行为修正外无删除或重命名；新增 `Wave12CoreFixesContractTest`（12 项）覆盖 P0/P1 修复与防回归断言。
+> - 文档同步：`docs/AI_AGENT_3X_TO_4X_HANDBOOK.md` §3 黄金模板推荐 `.errorMapper(DefaultErrorMapper()) + .errorDisplayStrategy(ToastErrorDisplayStrategy(context))`（alpha12 默认自动装配进 `ResponseErrorListenerImpl(errorMapper, errorDisplayStrategy)`）；`.responseErrorListener(ResponseErrorListenerImpl(context))` 仅作模板内注释可选示例/兼容说明（旧构造器内部写死 `DefaultErrorMapper + ToastErrorDisplayStrategy`，且显式 `errorListener` 优先级更高，切勿与自定义 `errorMapper` 混用）；补充 `printHttpLogLevel` 与 `imageLoaderInterceptor` 边界；同步更新 `docs/GUARDRAIL_RULES_3X.md`、`docs/MOBILE_FOUNDATION_README.md`、`docs/GYPS_FLYSDK_MERGE_AND_EVOLUTION.md`、`README.md`；`module-manifest.json` 版本 `3.0.0-alpha12` 且 `branch` 保持 `develop`。
+> - **跨代升级避坑提示 A（ConfigModule → FoundationConfigContributor）**：老项目清空 Manifest `ConfigModule` 迁往 `FoundationConfigContributor`（`@IntoSet`）时，宿主必须按手册 §3.3 直接继承 `android.app.Application`，勿继续继承旧 `BaseApplication`；否则 `AppDelegate` 在 `attachBaseContext` 扫到空 `ConfigModule` 列表调用 `build()` 会抛缺少 BaseUrl 异常。
+> - **跨代升级避坑提示 B（alpha12 日志开关）**：老项目升级 `3.0.0-alpha12` 务必显式配置 `.isDebug(BuildConfig.DEBUG)`；默认 `isDebug=false` 会联动将 `printHttpLogLevel` 设为 `NONE` 且 `BaseApplication.initLoggerConfig()` 走非 debug 日志策略，开发期 HTTP 与 Timber 日志会被关闭。
 >
 > ### C. 验证基线（3.0.0-alpha12）
-> - gyps 全量验证（`clean` 后）：`:foundation-contracts:test` **10/10**、`:swallow:testDebugUnitTest` **110/110**（含新增 `Wave12CoreFixesContractTest` 12 项）、`:foundation-legacy-compat:testDebugUnitTest` **32/32**，合计 **152/152** 全绿；`:app:compileDebugKotlin` 与 `:app:assembleRelease`（含 `minifyReleaseWithR8`）成功；`kapt` 任务 **0**、全工作区 `DaggerAppComponent*` 文件 **0**；目标 4 模块 `.java` 源文件仍为 0。
-> - Maven Central 干跑（未加 `-Upload`）：bundle `central-bundle-3.0.0-alpha12.zip` **713,349 bytes**（`pom=4 jar=1 aar=2 sources=3 javadoc=3 asc=17`）；4 个 POM 均为 `3.0.0-alpha12`、`com.walle.mobile` **0 命中**；`foundation-bom` POM 保持 20 条公网约束。
-> - 下游零割裂：`publishToMavenLocal` 发布 4 坐标 `3.0.0-alpha12` 后，在基于 `comp-android` `develop@18f4cf84` 的临时 worktree 中仅修改 `gradle/libs.versions.toml` 一行 `foundationBom = "3.0.0-alpha11" → "3.0.0-alpha12"`（0 业务源码改动），`:app:testDebugUnitTest` **105/105**、`:app-material:testDebugUnitTest` **39/39**；依赖解析确认 `dream-whale:3.0.0-alpha11 -> 3.0.0-alpha12`。验证后已清理 `3.0.0-alpha12` mavenLocal 产物与临时 worktree。
-> - 说明：本轮仅本地验证，未 commit、未 push、未上传 Maven Central。
+> - gyps 全量验证（`clean` 后）：`:foundation-contracts:test` **10/10**、`:swallow:testDebugUnitTest` **110/110**（含 `Wave12CoreFixesContractTest` 12 项）、`:foundation-legacy-compat:testDebugUnitTest` **32/32**，合计 **152/152** 全绿；`:app:compileDebugKotlin` 与 `:app:assembleRelease`（含 `minifyReleaseWithR8`）成功；`kapt` 任务 **0**、全工作区 `DaggerAppComponent*` 文件 **0**；目标 4 模块 `.java` 源文件仍为 0。
+> - Maven Central 正式发布：`PUBLISHED`，deployment `884703cc-7039-4b03-bdb3-31965270b162`；repo1.maven.org 四坐标 13 个核心产物全部 HTTP 200，`foundation-bom-3.0.0-alpha12.pom` 5,143 bytes、`com.walle.mobile` **0 命中**、保持 20 条公网约束。
+> - 下游零割裂：`flysdk` MR `!14`（base 43/43，package 55，POM 0 命中 `foundation-legacy-compat`/`fastjson`，`develop@1c5d3704`，Tag `canary/3.0.0-alpha12`）；`comp-android` MR `!31`（`:app` 105/105 + `:app-material` 39/39，CI Pipeline `18955` success，`develop@d8c16617`，0 业务源码改动，dependencyInsight 的 base/dream-whale/foundation-bom 均为 `3.0.0-alpha12`），两仓 `master` 均未触碰；三仓合计单测 **339/339** 全绿。
 
-> ## 3.0.0-alpha11（Wave 11）终态增量说明（相对 3.0.0-alpha10）
+> ## 3.0.0-alpha11（Wave 11）历史增量说明（相对 3.0.0-alpha10，已由上方 3.0.0-alpha12 取代）
 >
-> 当前有效终态为 `3.0.0-alpha11`；以下为 Wave 11 已验证的增量变化，Wave 10 及更早记录保留在下方作历史对照。
+> `3.0.0-alpha11` 为上一已发布基线；以下为 Wave 11 历史增量记录，当前有效终态以顶部 `3.0.0-alpha12` 为准，Wave 10 及更早记录保留在下方作历史对照。
 >
 > ### A. 三仓基线与发布事实
 > - `gyps`：`3.0.0-alpha11` 四坐标 `io.github.hpuhsp:{dream-whale, foundation-contracts, foundation-legacy-compat, foundation-bom}` 已于 Maven Central `PUBLISHED`（deployment `d302b4e1-042f-4f2a-bb2d-0c8e2a7ebd8c`）；`origin/develop` = `546e4b6a461b5f400f98ff14095c89c694665b4e`，附注 Tag `3.0.0-alpha11`（对象 `b81ec0e86fccaae577aeabe5ac5598c40468abb8`）；`master` 保持 `0de02b1de51e79add9ff0e6c071a736b5acf5c7a` 未触碰；repo1 四坐标 13 个核心产物全部 HTTP 200，`foundation-bom-3.0.0-alpha11.pom` 0 命中 `com.walle.mobile`（20 条公网约束）。
@@ -62,7 +67,7 @@
 >
 > ## 3.0.0-alpha10（Wave 10）增量说明（历史保留，相对 3.0.0-alpha04）
 >
-> 以下为 Wave 10 已验证的增量变化（当前有效终态已由上方 `3.0.0-alpha11` 替代）。原有 `2.0.0-rc.1` / `3.0.0-alpha04` 记录保留在下方作历史对照。
+> 以下为 Wave 10 已验证的增量变化（当前有效终态已由上方 `3.0.0-alpha12` / 历史 `3.0.0-alpha11` 替代）。原有 `2.0.0-rc.1` / `3.0.0-alpha04` 记录保留在下方作历史对照。
 >
 > ### A. 坐标与发布边界
 > - 四坐标保持 `io.github.hpuhsp:{dream-whale, foundation-contracts, foundation-legacy-compat, foundation-bom}`，`com.swallow.fly.*` 公共包名不变。
